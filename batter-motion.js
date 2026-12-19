@@ -1,4 +1,4 @@
-import { clamp } from './physics.js?v=be11e74ab743e42e';
+import { clamp } from './physics.js?v=063c440cebbba0a8';
 
 // A fixed batting view shows the release hand and contact area together. Head
 // movement stays small; torso and feet can move without dragging the aim around.

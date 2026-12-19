@@ -1,4 +1,4 @@
-import { batBasis, clamp } from './physics.js?v=be11e74ab743e42e';
+import { batBasis, clamp } from './physics.js?v=063c440cebbba0a8';
 
 export const BAT_LIMITS = { x: 1.18, minY: 0.35, maxY: 1.65, travel: 0.52, speed: 20, angularSpeed: 28, rate: 9 };
 export const CONTACT_Z = -0.22;

@@ -10,8 +10,8 @@
   <link rel="preload" href="./fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/newsreader-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=be11e74ab743e42e">
-  <link rel="stylesheet" href="./menu.css?v=be11e74ab743e42e">
+  <link rel="stylesheet" href="./style.css?v=063c440cebbba0a8">
+  <link rel="stylesheet" href="./menu.css?v=063c440cebbba0a8">
 </head>
 <body>
   <main>
@@ -29,6 +29,7 @@
         </div>
         <div class="scorebug" role="group" aria-label="This session">
           <div class="metric scorebug-time"><strong id="session-time">00:00</strong><span><i class="live-dot" aria-hidden="true"></i>Session</span></div>
+          <div class="metric" id="score-metric" hidden><strong id="stat-score">0/0</strong><span>Score</span></div>
           <div class="metric"><strong id="stat-balls">0</strong><span>Balls</span></div>
           <div class="metric"><strong id="stat-control">—</strong><span>Control</span></div>
           <div class="metric"><strong id="stat-clean">0</strong><span>Clean</span></div>
@@ -69,6 +70,7 @@
         <span id="feedback-label" class="eyebrow">Delivery 01</span>
         <strong id="feedback-title">Sweet spot</strong>
         <span id="feedback-detail">Clean contact through the middle.</span>
+        <p id="feedback-call" class="feedback-call" hidden data-kind="live">In play</p>
         <div id="contact-review" class="contact-review">
           <div id="contact-map" class="contact-map" role="img" aria-label="Contact location on the bat face, handle at top"><i id="contact-mark" hidden></i></div>
           <div><span>Stroke</span><strong id="feedback-shot">Straight drive</strong></div>
@@ -217,6 +219,9 @@
             <select id="trigger"><option value="light">Light · a small, quick push swings</option><option value="normal">Normal</option><option value="firm">Firm · needs a decisive push</option></select>
             <p class="field-note">How fast and how far the hand must move up before a push counts as a swing. Slower movement only aims. Choose Light if pushes go unnoticed, Firm if swings start while you are still aiming.</p>
           </div>
+          <label for="field">Field</label>
+          <select id="field" aria-describedby="field-description"><option value="nets">Nets · the netting stops the ball</option><option value="set">Set field · fielders, runs and a score</option></select>
+          <p id="field-description" class="field-note">With a set field the nets come down and ten fielders stand inside the boundary rope. Each ball ends as a dot, runs, a four, a six or a catch, and the score sits beside the scorebug. Applies to the next ball.</p>
           <label for="timeScale">Simulation speed</label>
           <select id="timeScale"><option value="1">Real time · 1×</option><option value="0.75">Read the ball · 0.75×</option><option value="0.5">Slow practice · 0.5×</option></select>
           <div id="manual-controls" hidden>
@@ -254,6 +259,6 @@
     </div>
     <div class="dialog-foot"><button id="help-done" class="primary-button">Got it. Let’s bat.</button></div>
   </dialog>
-  <script type="module" src="./game.js?v=be11e74ab743e42e"></script>
+  <script type="module" src="./game.js?v=063c440cebbba0a8"></script>
 </body>
 </html>
