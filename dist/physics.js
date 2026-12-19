@@ -18,7 +18,7 @@ export const BOWLERS = {
 // Ball-to-ball pace spread in km/h (one standard deviation). Real bowlers vary a
 // few km/h between deliveries; a mixed bag adds the occasional slower ball.
 export const PACE_SPREADS = { none: 0, slight: 2, natural: 4, mixed: 7 };
-export const DEFAULTS = { bowler: 'fast', arm: 'right', wicket: 'over', speed: 140, pitch: 'hard', length: 'good', line: 'off', weather: 'clear', wind: 0, age: 8, timeScale: 1, auto: false, guide: true, hand: 'right', audio: true, swipe: 'standard', speedSpread: 'none', trigger: 'normal' };
+export const DEFAULTS = { bowler: 'fast', arm: 'right', wicket: 'over', speed: 140, pitch: 'hard', length: 'good', line: 'off', weather: 'clear', wind: 0, age: 8, timeScale: 1, auto: false, guide: true, hand: 'right', audio: true, swipe: 'standard', speedSpread: 'none', trigger: 'normal', field: 'nets' };
 const lengths = { yorker: -0.65, full: -2.1, good: -4.0, short: -7.0 };
 const lines = { leg: -0.25, middle: 0, off: 0.30, wide: 0.70 };
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -133,7 +133,18 @@ export function batMiss(from, to, bat, oldBat = bat) {
   return { x, y, depth, gap: Math.max(0, distance(t) - BALL.radius), bat: pose };
 }
 
+// A struck ball in a set field runs out over the mown outfield instead of into
+// the nets: each bounce off the strip keeps `bounce` of its ground speed, and
+// below `settle` m/s of vertical speed it stops bouncing and rolls, losing
+// `roll` m/s of ground speed every second.
+export const OUTFIELD = { bounce: .85, roll: 1.3, settle: 1.0 };
+// The verdict on a struck ball once it has left the bat, as the result card names it.
+export function contactResult(d, config) {
+  const outside = d.contact.x * (config.hand === 'left' ? -1 : 1) > 0;
+  return d.contact.edge ? (outside ? 'Outside edge' : 'Inside edge') : d.contact.quality > 0.7 ? 'Sweet spot' : 'Bat contact';
+}
 export function stepDelivery(d, config, dt = DT, bat = null, oldBat = bat) {
+  const open = d.hit && config.field === 'set';
   const events = [];
   const from = { ...d.p }, a = airAcceleration(d.v, config, d);
   d.v.x += a.x*dt; d.v.y += a.y*dt; d.v.z += a.z*dt;
@@ -167,14 +178,18 @@ export function stepDelivery(d, config, dt = DT, bat = null, oldBat = bat) {
     const miss = batMiss(from, d.p, bat, oldBat);
     if (!d.miss || miss.gap < d.miss.gap) d.miss = miss;
   }
-  if (d.p.y <= BALL.radius+GROUND && d.v.y < 0) {
+  if (open && d.p.y <= BALL.radius+GROUND && d.v.y < 0 && -d.v.y < OUTFIELD.settle) {
+    d.p.y = BALL.radius+GROUND; d.v.y = 0;
+    const ground = Math.hypot(d.v.x, d.v.z), keep = ground > 0 ? Math.max(0, ground - OUTFIELD.roll*dt)/ground : 0;
+    d.v.x *= keep; d.v.z *= keep; d.rolling = true;
+  } else if (d.p.y <= BALL.radius+GROUND && d.v.y < 0) {
     const impactSpeed=-d.v.y;
     const pitch = PITCHES[config.pitch], onPitch = Math.abs(d.p.x) < 1.525 && d.p.z > -20 && d.p.z < 3;
     const variation = config.pitch === 'dry' ? (d.bounceNoise-0.5)*0.14 : (d.bounceNoise-0.5)*0.025;
     d.p.y = BALL.radius+GROUND;
     d.v.y = -d.v.y*(onPitch ? pitch.restitution+variation : 0.38);
-    d.v.z *= 1-(onPitch ? pitch.friction : 0.30);
-    d.v.x *= 1-pitch.friction;
+    if (open && !onPitch) { d.v.x *= OUTFIELD.bounce; d.v.z *= OUTFIELD.bounce; }
+    else { d.v.z *= 1-(onPitch ? pitch.friction : 0.30); d.v.x *= 1-pitch.friction; }
     if (!d.hit && d.bounces === 0) {
       d.v.x += d.turn * d.spin * 0.018 * pitch.turn + d.seam * pitch.seam * Math.abs(d.v.z) * 0.095;
       d.bounce = { ...d.p };
@@ -191,13 +206,15 @@ export function stepDelivery(d, config, dt = DT, bat = null, oldBat = bat) {
     if (bowled) { d.v.z *= -0.25; d.v.x += 1.2; d.v.y += 1; }
   }
   if (d.hit && !d.resolved && d.time-d.contactTime > 0.22) {
-    const outside=d.contact.x*(config.hand==='left'?-1:1)>0;
-    d.resolved = true; events.push({type:'result',result:d.contact.edge?(outside?'Outside edge':'Inside edge'):d.contact.quality>0.7?'Sweet spot':'Bat contact'});
+    d.resolved = true; events.push({type:'result',result:contactResult(d, config)});
   }
-  // Nets absorb momentum; practice continues regardless of the outcome.
-  if (Math.abs(d.p.x) > 2.87) { d.p.x=Math.sign(d.p.x)*2.87; d.v.x*=-0.12; d.v.z*=0.5; events.push({type:'net'}); }
-  if (d.p.z < -23.7 || d.p.z > 3.2) {d.p.z=clamp(d.p.z,-23.7,3.2);d.v.z*=-0.10;d.v.x*=0.5;events.push({type:'net'});}
-  if (d.p.y>5.75) {d.p.y=5.75;d.v.y*=-0.15;events.push({type:'net'});}
+  // Nets absorb momentum; practice continues regardless of the outcome. In a
+  // set field there are no nets around a struck ball.
+  if (!open) {
+    if (Math.abs(d.p.x) > 2.87) { d.p.x=Math.sign(d.p.x)*2.87; d.v.x*=-0.12; d.v.z*=0.5; events.push({type:'net'}); }
+    if (d.p.z < -23.7 || d.p.z > 3.2) {d.p.z=clamp(d.p.z,-23.7,3.2);d.v.z*=-0.10;d.v.x*=0.5;events.push({type:'net'});}
+    if (d.p.y>5.75) {d.p.y=5.75;d.v.y*=-0.15;events.push({type:'net'});}
+  }
   if (d.path.length===0 || d.time-d.path.at(-1).t>=1/60) d.path.push({...d.p,t:d.time});
   return events;
 }

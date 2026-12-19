@@ -8,6 +8,7 @@ import { bladeGeometry, gloveGeometry, paddedPanel, createGloveMaterial } from '
 import { batBasis, random } from './physics.js';
 import { CONTACT_Z } from './bat-control.js';
 import { BATTING_VIEW, batterMotion, battingFov } from './batter-motion.js';
+import { BOUNDARY, FIELD } from './fielding.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
@@ -351,7 +352,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   };
   const bayFrac = (u, len, bay) => { const b = u * len / bay; return b - Math.floor(b); };
   const netMeshes = [];
-  const addNet = (geo, x, y, z, ry, rx = 0) => { const m = new THREE.Mesh(geo, netMat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); netMeshes.push(m); return m; };
+  const addNet = (geo, x, y, z, ry, rx = 0) => { const m = new THREE.Mesh(geo, netMat); m.name = 'Net panel'; m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); netMeshes.push(m); return m; };
   const sideGeo = netPanel(28, 5.8, 56, 12, (u, v) => {
     const span = Math.sin(Math.PI * bayFrac(u, 28, 7));
     return [0, -.09 * span * v, .065 * span * Math.sin(Math.PI * v)];
@@ -649,7 +650,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     ballGroup.position.set(d.p.x, d.p.y, d.p.z); ballGroup.rotation.set(d.time * d.spin * .21, d.time * d.spin, d.time * 14);
     ballShadow.position.set(d.p.x, PITCH_TOP + .004, d.p.z); ballShadow.scale.setScalar(.5 + d.p.y * .45); ballShadow.material.opacity = Math.max(.05, .34 - d.p.y * .05) * (.55 + .45 * Math.min(1, sun.intensity / 4.2)); // softer under cloud
     const dist = camera.position.distanceTo(ballGroup.position);
-    ballGlow.visible = !d.hit && dist > 3; if (ballGlow.visible) { ballGlow.position.copy(ballGroup.position); ballGlow.scale.setScalar(Math.max(.1, dist * .011)); ballGlow.material.opacity = .5 * smooth((dist - 3) / 4); }
+    ballGlow.visible = (!d.hit || d.inPlay) && dist > 3; if (ballGlow.visible) { ballGlow.position.copy(ballGroup.position); ballGlow.scale.setScalar(Math.max(.1, dist * .011)); ballGlow.material.opacity = .5 * smooth((dist - 3) / 4); }
     if (d.bounce && markedDelivery !== d) {
       markedDelivery = d; bounceTime = 0; dustTime = 0; bounceMarker.position.set(d.bounce.x, PITCH_TOP + .006, d.bounce.z);
       dummy.position.set(d.bounce.x + (rng() - .5) * .01, PITCH_TOP + .005, d.bounce.z); dummy.rotation.set(-Math.PI / 2, 0, rng() * TAU); dummy.scale.setScalar(.8 + rng() * .6); dummy.updateMatrix(); marks.setMatrixAt(markIndex++ % MARKS, dummy.matrix); marks.instanceMatrix.needsUpdate = true;
@@ -861,9 +862,10 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     if (!d) { gazeTarget.copy(restPoint); lastBallTime = -1; }
     else if (!d.hit && !d.resolved) {
       // Hold the batting view through the delivery so the ring and ball stay in
-      // the same frame of reference. Only follow a struck ball after contact.
+      // the same frame of reference. Only follow a struck ball after contact (and,
+      // in a set field, for as long as it is in play).
       gazeTarget.copy(restPoint); lastBallTime = d.time; followUntil = d.time + 1.2;
-    } else if (d.hit && d.time < followUntil) {
+    } else if (d.hit && (d.time < followUntil || d.inPlay)) {
       gazeTarget.set(d.p.x, Math.max(.45, d.p.y), d.p.z); rate = 9;
       const yaw = Math.atan2(gazeTarget.x - cameraBase.x, -(gazeTarget.z - cameraBase.z)); if (Math.abs(yaw) > 1.05) { const r = Math.hypot(gazeTarget.x - cameraBase.x, gazeTarget.z - cameraBase.z); gazeTarget.x = cameraBase.x + Math.sin(Math.sign(yaw) * 1.05) * r; gazeTarget.z = cameraBase.z - Math.cos(1.05) * r; }
     } else if (d.time - lastBallTime > .55 || d.time > followUntil) { gazeTarget.copy(restPoint); rate = 2.2; }
@@ -889,6 +891,40 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const releaseOut = { x: 0, y: 0, z: 0 };
   function getReleasePosition() { bowler.updateMatrixWorld(true); heldBall.getWorldPosition(_v[0]); releaseOut.x = _v[0].x; releaseOut.y = _v[0].y; releaseOut.z = _v[0].z; return releaseOut; }
 
+  // ---------------------------------------------------------------- set field
+  // The boundary rope and ten fielders in whites and club-green caps, one instanced
+  // mesh per body part. They show only with the set field, which also takes the
+  // nets, their skirts and fittings, the long grass and the spare bat away.
+  const rope = new THREE.Mesh(new THREE.TorusGeometry(BOUNDARY.radius, .035, 6, 256), new THREE.MeshStandardMaterial({ color: '#f3f0e4', roughness: .8 }));
+  rope.name = 'Boundary rope'; rope.rotation.x = -Math.PI / 2; rope.position.set(BOUNDARY.x, .035, BOUNDARY.z); rope.receiveShadow = true; scene.add(rope);
+  const whitesMat = new THREE.MeshStandardMaterial({ color: '#ece8da', roughness: .85 }), skinMat = new THREE.MeshStandardMaterial({ color: '#b48663', roughness: .6 }), capMat = new THREE.MeshStandardMaterial({ color: '#1f3a2c', roughness: .8 });
+  const FIELDERS = FIELD.length, fielderParts = [];
+  const fielderPart = (geometry, material, perFielder, name) => { const m = new THREE.InstancedMesh(geometry, material, FIELDERS * perFielder); m.name = name; m.castShadow = true; m.frustumCulled = false; scene.add(m); fielderParts.push(m); return m; };
+  const fielderTorsos = fielderPart(new THREE.CapsuleGeometry(.17, .42, 4, 12).scale(1, 1, .72), whitesMat, 1, 'Fielder torsos');
+  const fielderHeads = fielderPart(new THREE.SphereGeometry(.105, 14, 10), skinMat, 1, 'Fielder heads');
+  const fielderCaps = fielderPart(mergeGeometries([{ g: new THREE.SphereGeometry(.112, 14, 6, 0, TAU, 0, Math.PI / 2), m: mat4(0, 0, 0) }, { g: new THREE.CylinderGeometry(.09, .09, .012, 14, 1, false, -Math.PI / 2, Math.PI), m: mat4(0, .004, .06, 0, 0, 0, 1, 1, 1.3) }]), capMat, 1, 'Fielder caps');
+  const fielderLegs = fielderPart(new THREE.CapsuleGeometry(.07, .74, 4, 10).translate(0, -.44, 0), whitesMat, 2, 'Fielder legs');
+  const fielderArms = fielderPart(new THREE.CapsuleGeometry(.045, .5, 4, 8).translate(0, -.29, 0), skinMat, 2, 'Fielder arms');
+  const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat];
+  function setField(on) { rope.visible = on; for (const m of fielderParts) m.visible = on; for (const m of fieldHidden) m.visible = !on; }
+  const fielderBase = new THREE.Matrix4(), fielderTrunk = new THREE.Matrix4(), fielderPose = new THREE.Matrix4(), fielderOut = new THREE.Matrix4();
+  const placePart = (mesh, index, parent, x, y, swing = 0) => { fielderPose.makeRotationX(swing).setPosition(x, y, 0); mesh.setMatrixAt(index, fielderOut.multiplyMatrices(parent, fielderPose)); };
+  // Each fielder is {x, z, heading, stride, running}: feet on the grass, facing along
+  // heading. A runner leans in and swings legs and arms with the distance covered.
+  function updateFielders(list) {
+    if (!rope.visible || !list) return;
+    for (let i = 0; i < FIELDERS; i++) {
+      const f = list[i], swing = f.running ? Math.sin(f.stride * 2.4) * .7 : 0;
+      fielderBase.makeRotationY(f.heading).setPosition(f.x, 0, f.z);
+      fielderPose.makeRotationX(f.running ? .18 : 0).setPosition(0, .92, 0); fielderTrunk.multiplyMatrices(fielderBase, fielderPose);
+      placePart(fielderTorsos, i, fielderTrunk, 0, .38); placePart(fielderHeads, i, fielderTrunk, 0, .8); placePart(fielderCaps, i, fielderTrunk, 0, .83);
+      placePart(fielderLegs, i * 2, fielderBase, -.1, .92, swing); placePart(fielderLegs, i * 2 + 1, fielderBase, .1, .92, -swing);
+      placePart(fielderArms, i * 2, fielderTrunk, -.25, .64, -swing * .8); placePart(fielderArms, i * 2 + 1, fielderTrunk, .25, .64, swing * .8);
+    }
+    for (const m of fielderParts) m.instanceMatrix.needsUpdate = true;
+  }
+  setField(false);
+
   // ---------------------------------------------------------------- weather
   function setEnvironment(c) {
     const over = c.weather === 'overcast', evening = c.weather === 'evening';
@@ -909,6 +945,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     pitchMat.color.set(c.pitch === 'green' ? '#c4c79c' : c.pitch === 'soft' ? '#aaa386' : c.pitch === 'dry' ? '#e8d6ab' : '#d6cba6');
     pitchMat.normalScale.setScalar(c.pitch === 'dry' ? .45 : c.pitch === 'soft' ? .2 : .3);
     pitchMat.roughness = c.pitch === 'soft' ? (over ? .5 : .45) : .95; pitchMat.clearcoat = c.pitch === 'soft' ? .25 : 0;
+    setField(c.field === 'set');
     const wear = clamp(c.age / 80, 0, 1); ballMat.roughness = .45 + wear * .36; ballMat.clearcoat = .45 * Math.max(0, 1 - c.age / 70); ballMat.color.setRGB(1 - .4 * wear, 1 - .52 * wear, 1 - .55 * wear);
   }
   setEnvironment({ weather: 'clear', pitch: 'hard', age: 8, wind: 0, hand: 'right', arm: 'right', bowler: 'fast', wicket: 'over' });
@@ -917,5 +954,5 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const warmNext = () => { const kind = warm.shift(); if (!kind) return; pitchTexture(kind); idle(warmNext); };
   idle(warmNext);
   setQuality(quality);
-  return { renderer, scene, camera, setQuality, getPerformanceInfo, setEnvironment, setMenuFrame, updateBat, updateBall, updateGaze, animateBowler, getReleasePosition, runupPosition, pointerWorld, project, render, resetWicket, hitWicket };
+  return { renderer, scene, camera, setQuality, getPerformanceInfo, setEnvironment, setMenuFrame, updateBat, updateBall, updateGaze, updateFielders, animateBowler, getReleasePosition, runupPosition, pointerWorld, project, render, resetWicket, hitWicket };
 }

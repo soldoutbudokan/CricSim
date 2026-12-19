@@ -9,7 +9,7 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 const html=await fs.readFile(path.join(root,'dist/index.html'),'utf8');
 const code=await fs.readFile(path.join(root,'dist/game.js'),'utf8');
 const ids=new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m=>m[1]));
-async function boot(saved='eco',battingMode=null,{coarse=false}={}){
+async function boot(saved='eco',battingMode=null,{coarse=false,strike=null}={}){
   const store=new Map(saved===null?[]:[['cricsim-graphics',saved]]),elements=new Map(),raf=new Map(),resizeObservers=[],errors=[];
   if(battingMode!==null)store.set('cricsim-batting-mode',battingMode);
   const stats={renders:0,batSteps:0,physicsSteps:0,batDts:[],physicsDts:[],qualityCalls:[],audioSuspended:null,gazeDeltas:[]};
@@ -51,7 +51,7 @@ async function boot(saved='eco',battingMode=null,{coarse=false}={}){
   const view={
     setQuality(q){this.quality=q;stats.qualityCalls.push(q.id);},setEnvironment(){},setMenuFrame(){},resetWicket(){},hitWicket(){},animateBowler(){},
     getReleasePosition(){return {x:.57,y:2.05,z:-17.65};},runupPosition(c,t){return {x:.44,z:-23.55+Math.min(t/1.45,1)*4.5};},project(p){return {x:640+p.x*100,y:360-(p.y-1)*100};},pointerWorld(x,y){return {x,y:1+y*.5,z:0};},
-    updateGaze(d,dt,paused){stats.gazeDeltas.push({dt,paused});},updateBat(){},updateBall(){},render(){stats.renders++;},
+    updateGaze(d,dt,paused){stats.gazeDeltas.push({dt,paused});},updateBat(){},updateBall(){},updateFielders(list){stats.fielders=list;},render(){stats.renders++;},
     getPerformanceInfo(){return {frames:stats.renders,quality:this.quality.id};},
   };
   class Audio {setEnabled(){}setWind(){}setSurface(){}unlock(){}play(){}setSuspended(v){stats.audioSuspended=v;}}
@@ -64,7 +64,12 @@ async function boot(saved='eco',battingMode=null,{coarse=false}={}){
     else if(specifier==='./audio.js')exports={NetsAudio:Audio};
     else {
       const real=await import(pathToFileURL(path.join(root,'dist',specifier)));exports={...real};
-      if(specifier==='./physics.js')exports.stepDelivery=(d,c,dt,...rest)=>{stats.physicsSteps++;stats.physicsDts.push(dt);return real.stepDelivery(d,c,dt,...rest);};
+      if(specifier==='./physics.js')exports.stepDelivery=(d,c,dt,...rest)=>{
+        stats.physicsSteps++;stats.physicsDts.push(dt);
+        // A scripted stroke: the ball leaves the crease with this velocity, as if the bat had met it.
+        if(strike&&!d.hit&&d.p.z>-.3){d.hit=true;d.contactTime=d.time;d.contact={x:0,y:0,t:0,edge:false,quality:.9};d.v={...strike};d.exitSpeed=Math.hypot(strike.x,strike.y,strike.z)*3.6;}
+        return real.stepDelivery(d,c,dt,...rest);
+      };
       if(specifier==='./bat-control.js'){
         exports.createBatControl=(...args)=>{stats.bat=real.createBatControl(...args);return stats.bat;};
         exports.stepBat=(b,dt,...rest)=>{stats.batSteps++;stats.batDts.push(dt);return real.stepBat(b,dt,...rest);};
@@ -208,4 +213,30 @@ const touch=await boot('eco',null,{coarse:true});touch.get('start-button').click
 assert.equal(touch.stats.bat.defending,true);assert.equal(touch.stats.bat.pose.active,true);assert.equal(touch.stats.bat.progress,0);
 touch.pointer('pointerdown',{pointerId:2,pointerType:'touch',isPrimary:false});touch.pointer('pointerup',{pointerId:2,pointerType:'touch',isPrimary:false});assert.equal(touch.stats.bat.defending,true,'a secondary touch cannot release the primary block');
 touch.pointer('pointerup',{pointerType:'touch'});touch.pump(2);assert.equal(touch.stats.bat.pose.active,false);passed('right-click defence and touch Defend remain held blocks; release and secondary-touch handling are correct');
+const field=await boot();
+assert.equal(field.get('score-metric').hidden,true,'the nets have no score');
+field.setting('field','set');assert.equal(JSON.parse(field.store.get('cricsim-preferences')).field,'set');assert.equal(field.get('score-metric').hidden,false);
+field.get('start-button').click();field.pump();assert.equal(field.stats.fielders.length,10,'ten fielders are drawn at their places');
+assert.equal(field.get('stat-score').innerHTML,'0/0');
+field.get('next-button').click();for(let i=0;i<1500&&field.window.cricsim.phase!=='result';i++)field.pump();
+assert.equal(field.window.cricsim.phase,'result');assert.match(field.window.cricsim.score.call,/^(Dot ball|Bowled)$/,'a ball left alone is a dot, or a wicket if it hits the stumps');
+assert.equal(field.get('feedback-call').hidden,false);assert.equal(field.get('feedback-call').textContent,field.window.cricsim.score.call);
+assert.equal(field.get('stat-score').innerHTML,'0/'+field.window.cricsim.score.wickets);
+passed('a set field is saved, shows the score and calls a ball that is left alone');
+for(const strike of [{x:0,y:-1.5,z:-16.7},{x:12,y:1.4,z:-28},{x:-1,y:9,z:-24}]){
+  const struck=await boot('eco',null,{strike});struck.setting('field','set');struck.get('start-button').click();struck.pump();
+  struck.get('next-button').click();for(let i=0;i<1500&&!struck.window.cricsim.ball?.hit;i++)struck.pump();
+  assert.ok(struck.window.cricsim.ball.hit);for(let i=0;i<3;i++)struck.pump();
+  const score=()=>struck.window.cricsim.score;assert.match(score().play,/^(fielded|caught|four|six)$/);
+  let chased=false,live=false;for(let i=0;i<2000&&score().call===null;i++){struck.pump();chased||=struck.stats.fielders.some(f=>f.running);live||=struck.window.cricsim.phase==='result'&&struck.get('feedback-call').textContent==='In play';}
+  assert.ok(score().call,'the ball is called once it is dead');assert.ok(chased||score().play==='six','fielders chase the ball');assert.ok(live||score().play!=='fielded','the card reads In play while the ball is chased');
+  for(let i=0;i<200;i++)struck.pump();
+  const {runs,wickets,call,play}=score();
+  assert.equal(struck.get('stat-score').innerHTML,`${runs}/${wickets}`);assert.equal(struck.get('feedback-call').textContent,call);
+  assert.equal(wickets,play==='caught'?1:0);assert.equal(runs,play==='four'?4:play==='six'?6:runs);
+  if(play==='fielded'||play==='caught'){const held={...struck.window.cricsim.ball};struck.pump(60);assert.deepEqual({...struck.window.cricsim.ball},held,'a dead ball stays in the fielder’s hands');}
+  struck.get('next-button').click();struck.pump();assert.equal(score().runs,runs,'the next ball does not score the last one again');
+  assert.ok(struck.stats.fielders.every(f=>!f.running),'the field is back in place');
+}
+passed('a struck ball in a set field is chased, called once it is dead and scored once');
 console.log(JSON.stringify({checks:results.length,renderedFrames:app.stats.renders,batSteps:app.stats.batSteps,deliverySteps:app.stats.physicsSteps,errors:0},null,2));

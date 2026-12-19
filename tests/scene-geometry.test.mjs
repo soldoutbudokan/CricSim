@@ -8,6 +8,7 @@ import { DEFAULTS, DT, createDelivery, stepDelivery } from '../dist/physics.js';
 import { createBatControl, moveBatTarget, startStroke, stepBat } from '../dist/bat-control.js';
 import { qualityProfile } from '../dist/render-policy.js';
 import { bladeGeometry } from '../dist/equipment.js';
+import { BOUNDARY, FIELD, playOut, fieldersAt } from '../dist/fielding.js';
 
 // Execute the shipped scene and its modelling code. Only browser/GPU boundaries
 // are replaced: all meshes, materials, matrices and geometry are real Three.js.
@@ -263,5 +264,41 @@ test('real scene handles all environments, handed batting, delivery effects, res
     view.resetWicket(); view.updateBall(null, false); view.updateGaze(null, DT, true);
   }
   checkScene(scene, new Set());
+  assert.deepEqual(errors, []);
+});
+
+test('a set field takes the nets down, puts up the rope and ten fielders, and animates a chase within budget', async () => {
+  const { view, errors } = await bootScene();
+  const { scene } = view, known = checkScene(scene);
+  const named = name => scene.getObjectByName(name);
+  const fielders = ['Fielder torsos', 'Fielder heads', 'Fielder caps', 'Fielder legs', 'Fielder arms'].map(named);
+  const nets = scene.children.filter(o => o.name === 'Net panel');
+  assert.ok(nets.length >= 7 && fielders.every(Boolean) && named('Boundary rope'));
+  view.setEnvironment(DEFAULTS); view.render();
+  const practice = sceneBudget(scene);
+  assert.ok(!named('Boundary rope').visible && fielders.every(m => !m.visible) && nets.every(m => m.visible), 'the nets are up by default');
+  for (const hand of ['right', 'left']) {
+    const config = { ...DEFAULTS, hand, field: 'set' };
+    view.setEnvironment(config);
+    assert.ok(named('Boundary rope').visible && fielders.every(m => m.visible) && nets.every(m => !m.visible), 'a set field has no nets');
+    assert.equal(named('Fielder torsos').count, FIELD.length); assert.equal(named('Fielder legs').count, FIELD.length * 2);
+    const d = createDelivery(config, 42); d.p = { x: 0, y: .6, z: -.3 }; d.v = { x: 6 * (hand === 'left' ? -1 : 1), y: 1, z: -18 }; d.hit = true; d.contactTime = d.time; d.bounces = 1; d.contact = { x: 0, y: 0, edge: false, quality: .9 };
+    const play = playOut(d, config);
+    for (let t = play.start; t < play.t + .5; t += .1) {
+      view.updateFielders(fieldersAt(play, t, hand));
+      checkScene(scene, known);
+    }
+    const torso = new THREE.Matrix4(), where = new THREE.Vector3();
+    for (let i = 0; i < FIELD.length; i++) {
+      named('Fielder torsos').getMatrixAt(i, torso); where.setFromMatrixPosition(torso);
+      assert.ok(Math.hypot(where.x - BOUNDARY.x, where.z - BOUNDARY.z) < BOUNDARY.radius && where.y > 1 && where.y < 1.5, 'each torso stands upright inside the rope');
+    }
+    view.render();
+    const field = sceneBudget(scene);
+    assert.ok(field.draws < 200 && field.triangles < 250_000, JSON.stringify(field));
+    assert.ok(field.draws <= practice.draws, 'the fielders cost no more draw submissions than the nets they replace');
+  }
+  view.setEnvironment(DEFAULTS);
+  assert.ok(nets.every(m => m.visible) && !named('Boundary rope').visible, 'back to the nets');
   assert.deepEqual(errors, []);
 });
