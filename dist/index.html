@@ -70,6 +70,7 @@
         <span id="feedback-label" class="eyebrow">Delivery 01</span>
         <strong id="feedback-title">Sweet spot</strong>
         <span id="feedback-detail">Clean contact through the middle.</span>
+        <p id="feedback-plan" class="feedback-plan" hidden>Over 1 · ball 1 of 6</p>
         <p id="feedback-call" class="feedback-call" hidden data-kind="live">In play</p>
         <div id="contact-review" class="contact-review">
           <div id="contact-map" class="contact-map" role="img" aria-label="Contact location on the bat face, handle at top"><i id="contact-mark" hidden></i></div>
@@ -187,6 +188,10 @@
           <select id="speedSpread"><option value="none">Consistent · same pace every ball</option><option value="slight">Slight · about ±2 km/h</option><option value="natural">Natural · about ±4 km/h</option><option value="mixed">Mixed · about ±7 km/h, the odd slower ball</option></select>
           <p class="field-note">Each ball's pace is drawn from a bell curve around the release speed, clipped so nothing wild comes down. The readout shows the real pace once the ball is bowled.</p>
           <div class="split-fields"><div><label for="length">Length</label><select id="length"><option value="good">Good length</option><option value="full">Full</option><option value="yorker">Yorker</option><option value="short">Short</option><option value="mixed">Mixed</option></select></div><div><label for="line">Line</label><select id="line"><option value="off">Off stump</option><option value="middle">Middle stump</option><option value="leg">Leg stump</option><option value="wide">Outside off</option><option value="mixed">Mixed</option></select></div></div>
+          <label for="difficulty">Difficulty</label>
+          <select id="difficulty" aria-describedby="difficulty-description"><option value="practice">Practice · bowls what you set</option><option value="club">Club · one surprise an over</option><option value="county">County · works you over</option><option value="international">International · three variations, on the spot</option></select>
+          <p id="difficulty-description" class="field-note">Bowls exactly what you set: the same length, line and pace every ball, with no plan.</p>
+          <p class="field-note">Above Practice the bowler plans each over: stock balls at your length and line set you up for a bouncer, a yorker or a slower ball (a spinner tosses one up or fires one in). The result card names each ball, and the last ball of the over names the plan. Applies to the next ball and starts a new over.</p>
         </section>
         <section class="setting-section">
           <div class="section-heading"><h3><span>02</span>The surface</h3></div>
