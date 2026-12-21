@@ -1,5 +1,7 @@
 import { DEFAULTS, BOWLERS, PITCHES, PACE_SPREADS, DT, clamp, batBasis, createDelivery, stepDelivery, contactResult } from './physics.js';
 import { playOut, fieldersAt, scoreBall } from './fielding.js';
+import { CHASES, OVER, createChase, chaseConditions, recordBall, equation, starsFor, verdict, wicketsLeft, readRecords, saveResult } from './chase.js';
+import { ON_TIME, MAP, addEntry, entryFor, strokeOffset, summarise, advice, wheelPoint, wheelEnd, mapPoint, timingX } from './innings.js';
 import { NetsAudio } from './audio.js';
 import { createBatControl, resetBatControl, resetBatTrim, setBatIntent, setBatMode, setSwipeLength, setSwingTrigger, setBatTimeScale, restartFlow, SWIPE_LENGTHS, SWING_TRIGGERS, STANDARD_STROKE, FLOW, startStroke, moveBatTarget, releaseStroke, stepBat, shotName, strokeSnapshot, contactPreview, CONTACT_Z } from './bat-control.js';
 import { describeShot, describeMiss, missDiagram, isControlled, isPlayingShot, missTitle } from './shot-feedback.js';
@@ -20,6 +22,8 @@ if(!SWIPE_LENGTHS[config.swipe])config.swipe='standard';if(!Object.hasOwn(PACE_S
 config.speed=clamp(config.speed,BOWLERS[config.bowler].min,BOWLERS[config.bowler].max);config.age=clamp(config.age,0,80);config.wind=clamp(config.wind,-25,25);
 let shortcutState=createShortcutState();
 try{shortcutState=createShortcutState(JSON.parse(localStorage.getItem('cricsim-shortcuts')||'null'));}catch{}
+let records={};
+try{records=readRecords(JSON.parse(localStorage.getItem('cricsim-chases')||'null'));}catch{}
 let graphicsMode='auto';
 try{graphicsMode=normalizeGraphicsMode(localStorage.getItem('cricsim-graphics'));}catch{}
 // Flow (push to swing, no click) is the default; Standard and Manual stay available.
@@ -30,6 +34,10 @@ const adaptiveQuality=createAdaptiveQuality();
 let appliedAutoLevel=0,activeQuality=qualityProfile(graphicsMode),requestRender=()=>{},resetFrameClock=()=>{},stopFrames=()=>{};
 let view,phase='intro',paused=false,phaseTime=0,delivery=null,deliveryConfig={...config},accumulator=0,lastTime=0,sessionSeconds=0,ready=false;
 let resultRealTime=0,resultCounted=false,controlCount=0,cleanCount=0,ballsFaced=0,lastExit=null,ballSerial=0,strideIndex=0,runs=0,wickets=0;
+// A run chase lays its own bowling and ground over the player's settings, which stay as they were for afterwards.
+let chase=null,chaseBall=null,chaseOver=0;const log=[];
+const CHASE_SETS=['bowler','arm','wicket','speed','speedSpread','length','line','weather','wind','age','field','pitch'];
+const conditions=()=>chase?{...config,...chaseBall}:config;
 // With a set field a struck ball runs on for this long after contact while it is chased, rolls or crosses the rope.
 const LIVE_BALL=9;
 const batControl=createBatControl(config.hand,battingMode),bat=batControl.pose,target=batControl.target;
@@ -103,7 +111,11 @@ function optionText(id,value){return [...$(id).options].find(option=>option.valu
 function paint(el){const pct=(el.value-el.min)/(el.max-el.min)*100;el.style.setProperty('--pct',pct+'%');}
 function syncControls(){
   for(const key of ['bowler','arm','wicket','hand','length','line','weather','timeScale','swipe','speedSpread','trigger','field'])$(key).value=String(config[key]);
-  $('score-metric').hidden=config.field!=='set';
+  const playing=conditions();
+  $('score-metric').hidden=playing.field!=='set';syncChase();
+  for(const key of CHASE_SETS)if(key!=='pitch')$(key).disabled=Boolean(chase);
+  for(const button of document.querySelectorAll('[data-pitch]'))button.disabled=Boolean(chase);
+  $('settings-hint').textContent=chase?'The chase sets the bowling, ground and field':'Delivery settings apply to the next ball';
   for(const key of ['auto','guide'])$(key).checked=config[key];
   const b=BOWLERS[config.bowler];$('speed').min=b.min;$('speed').max=b.max;$('speed-min').textContent=b.min;$('speed-max').textContent=b.max+' km/h';$('bowler-tag').textContent=b.short;$('bowler-description').textContent=b.description;
   for(const key of ['speed','age','wind']){$(key).value=config[key];$(key+'-value').innerHTML=`${config[key]} <span>${key==='age'?'overs':'km/h'}</span>`;paint($(key));}
@@ -133,10 +145,11 @@ function syncMenu(){
   $('menu-gesture').textContent=battingMode==='flow'?(coarsePointer?'Touch to aim. Swipe to swing.':'Move to aim. Push to swing. No click.'):battingMode==='standard'?(coarsePointer?'Tap to aim and swing.':'Move to aim. Click to swing.'):(coarsePointer?'Touch to aim. Hold, then swipe.':'Move to aim. Hold, then swipe.');
 }
 // The side of the wicket the way a scorer would say it: "Right-arm over · pace", on the title sheet and in the in-play readout.
-function bowlingStyle(){return `${config.arm==='left'?'Left':'Right'}-arm ${config.wicket} · ${config.bowler==='fast'?'pace':BOWLERS[config.bowler].name.toLowerCase()}`;}
-function applyEnvironment(){view?.setEnvironment(config);audio.setWind(config.wind);audio.setSurface(config.pitch);$('scene-weather').textContent=optionText('weather',config.weather);$('scene-pitch').textContent=PITCHES[config.pitch].name;$('delivery-speed').textContent=Math.round(config.speed);$('delivery-style').textContent=bowlingStyle();}
+function bowlingStyle(c=config){return `${c.arm==='left'?'Left':'Right'}-arm ${c.wicket} · ${c.bowler==='fast'?'pace':BOWLERS[c.bowler].name.toLowerCase()}`;}
+function applyEnvironment(){const c=conditions();view?.setEnvironment(c);audio.setWind(c.wind);audio.setSurface(c.pitch);$('scene-weather').textContent=optionText('weather',c.weather);$('scene-pitch').textContent=PITCHES[c.pitch].name;$('delivery-speed').textContent=Math.round(c.speed);$('delivery-style').textContent=bowlingStyle(c);}
 // One path for every setting change, whether it came from the drawer or a key.
 function applySetting(key,value){
+  if(chase&&CHASE_SETS.includes(key)){notice('Set by the chase',chase.level.name);return false;}
   config[key]=['auto','guide'].includes(key)?Boolean(value):['timeScale','speed','age','wind'].includes(key)?Number(value):value;
   if(key==='bowler')config.speed=BOWLERS[config.bowler].speed;
   if(key==='hand'&&(phase==='intro'||phase==='ready'))resetBatControl(batControl,config.hand);
@@ -164,7 +177,8 @@ function nextBall(){
   if(!ready||paused||phase==='runup'||phase==='flight'||(phase==='result'&&resultRealTime<.8))return;
   if(phase==='intro'){takeGuard();return;}
   if(delivery?.play&&!delivery.call)score(scoreBall({hit:true,play:delivery.play}));
-  phaseTime=0;delivery=null;deliveryConfig={...config};resultRealTime=0;resultCounted=false;ballSerial++;strideIndex=-1;contactFlash=0;
+  if(chase&&chase.status!=='live'){openSheet();return;}
+  phaseTime=0;delivery=null;deliveryConfig={...conditions()};resultRealTime=0;resultCounted=false;ballSerial++;strideIndex=-1;contactFlash=0;
   if(batControl.hand!==(config.hand==='left'?-1:1))resetBatControl(batControl,config.hand);
   batControl.attempted=false;
   $('shot-feedback').classList.add('hidden');$('next-button').disabled=true;setPhase('runup');setState('Bowler approaching');clearInput();view.resetWicket();applyEnvironment();unlockAudio();$('game').focus({preventScroll:true});
@@ -185,7 +199,8 @@ function onResult(event){
   $('feedback-label').textContent='Delivery '+String(ballsFaced).padStart(2,'0')+' · '+Math.round(delivery.speed)+' km/h';$('feedback-title').textContent=title;
   const feedback=describeShot(delivery.stroke,delivery.contact,bowled,delivery.miss);
   $('feedback-detail').textContent=feedback.detail;
-  $('feedback-timing').textContent=feedback.timing;
+  const offset=strokeOffset(delivery.stroke);
+  $('feedback-timing').textContent=['Early','Late'].includes(feedback.timing)&&offset!==null?`${feedback.timing} · ${Math.abs(offset)} ms`:feedback.timing;
   const played=delivery.hit||isPlayingShot(delivery.stroke);
   $('feedback-shot').textContent=played?delivery.stroke?.name||'Shot':'Leave';
   // Safe leaves never carry a "Missed by" label. A full miss gets its own
@@ -214,13 +229,37 @@ function onResult(event){
   }
   if(bowled){view.hitWicket();sound('wicket');}
   if(deliveryConfig.field==='set'&&(bowled||!delivery.hit))score(scoreBall({bowled}));
-  fieldCall();setState('Delivery complete');updateStats();
+  fieldCall();setState('Delivery complete');updateStats();logBall();
 }
 // A set field: a struck ball is played out at contact (fielding.js) and is dead when a fielder
 // takes it or it reaches the rope; a miss is a dot and being bowled a wicket. Each ball scores once.
-function score(call){if(!delivery||delivery.call)return;delivery.call=call;delivery.inPlay=false;runs+=call.runs;if(call.wicket)wickets++;fieldCall();updateStats();}
+function score(call){if(!delivery||delivery.call)return;delivery.call=call;delivery.inPlay=false;runs+=call.runs;if(call.wicket)wickets++;
+  if(call.kind==='four'||call.kind==='six')sound('applause',undefined,call.kind==='six'?1.3:1);
+  if(chase&&chase.status==='live'){
+    recordBall(chase,call,config.timeScale);chaseOver=0;
+    if(chase.status==='live'){const over=chase.balls%OVER===0;chaseBall=chaseConditions(chase);if(over)notice(`Over ${chase.balls/OVER+1}`,bowlingStyle(chaseBall));}
+    else{records=saveResult(records,chase);try{localStorage.setItem('cricsim-chases',JSON.stringify(records));}catch{}if(chase.status==='won')sound('applause',undefined,1.4);}
+    syncChase();
+  }
+  fieldCall();updateStats();logBall();
+}
+// Every finished ball goes on the session sheet once: when it is both past the bat and, with a set field, dead.
+function logBall(){
+  if(!delivery||delivery.logged||!resultCounted||deliveryConfig.field==='set'&&!delivery.call)return;delivery.logged=true;
+  const play=delivery.play??delivery.projection??null,call=delivery.call??scoreBall(delivery.hit?{hit:true,play}:{bowled:delivery.result==='Bowled'});
+  addEntry(log,entryFor(ballsFaced,delivery,deliveryConfig,call,play,delivery.hit||isPlayingShot(delivery.stroke)));
+}
+function syncChase(){
+  viewport.dataset.chase=String(Boolean(chase));$('chase-metric').hidden=!chase;$('chase-chip').hidden=!chase;$('leave-chase-button').hidden=!chase;
+  if(!chase)return;
+  setStat('stat-need',equation(chase));$('stat-need-label').textContent=chase.status==='live'?`Need · ${wicketsLeft(chase)} wkt${wicketsLeft(chase)===1?'':'s'}`:'Result';
+  const over=chase.overs.at(-1);$('chase-chip').textContent=chase.level.name+(over.length?' · '+over.map(b=>b==='0'?'•':b).join(' '):` · over ${chase.overs.length}`);
+}
 function fieldCall(){
-  const el=$('feedback-call');el.hidden=deliveryConfig.field!=='set'||!delivery;if(el.hidden)return;
+  // In the nets a hit is still worth something: the same ball played into the set field.
+  const el=$('feedback-call'),projected=deliveryConfig.field!=='set'&&delivery?.projection?scoreBall({hit:true,play:delivery.projection}):null;
+  el.hidden=!delivery||deliveryConfig.field!=='set'&&!projected;if(el.hidden)return;
+  if(projected){el.textContent='In a match: '+projected.call;el.dataset.kind=projected.kind;return;}
   el.textContent=delivery.call?delivery.call.call:'In play';el.dataset.kind=delivery.call?delivery.call.kind:'live';
 }
 function tick(dt){
@@ -244,6 +283,7 @@ function tick(dt){
     const beforeZ=delivery.p.z;
     const events=stepDelivery(delivery,deliveryConfig,dt,bat,previous);
     if(deliveryConfig.field==='set'&&delivery.hit&&!play){delivery.play=playOut(delivery,deliveryConfig);delivery.inPlay=true;}
+    else if(delivery.hit&&!delivery.projection&&deliveryConfig.field!=='set')delivery.projection=playOut(delivery,{...deliveryConfig,field:'set'});
     if(events.some(event=>event.type==='contact')||!delivery.stroke&&beforeZ<CONTACT_Z&&delivery.p.z>=CONTACT_Z){
       delivery.stroke=strokeSnapshot(batControl);
       if(delivery.hit){
@@ -276,7 +316,8 @@ function updatePointer(event){
   const samples=battingMode==='flow'&&typeof event.getCoalescedEvents==='function'?event.getCoalescedEvents():null;
   if(samples&&samples.length)for(const sample of samples)feedPointer(sample);else feedPointer(event);
 }
-function canBat(){return view&&ready&&!paused&&phase!=='intro'&&!openPanelName&&!$('help-dialog').open;}
+function canBat(){return view&&ready&&!paused&&phase!=='intro'&&!openPanelName&&!dialogOpen();}
+function dialogOpen(){return ['help-dialog','chase-dialog','sheet-dialog'].some(id=>$(id).open);}
 canvas.addEventListener('pointermove',updatePointer);
 // A finger put down somewhere new, or a mouse back from off the canvas, starts a fresh hand: its distance from the last position is not a push.
 canvas.addEventListener('pointerenter',()=>{if(battingMode==='flow')restartFlow(batControl);});
@@ -345,8 +386,8 @@ $('reset-shortcuts').addEventListener('click',()=>{shortcutState=createShortcutS
 renderShortcuts();
 
 // ---------------------------------------------------------------- keyboard
-const stepSetting=(key,delta,min,max,label,unit)=>{applySetting(key,clamp(config[key]+delta,min,max));notice(label,config[key]+' '+unit);};
-const cycleSetting=(key,label)=>{applySetting(key,cycleValue([...$(key).options].map(option=>option.value),String(config[key])));notice(label,optionText(key,config[key]));};
+const stepSetting=(key,delta,min,max,label,unit)=>{if(applySetting(key,clamp(config[key]+delta,min,max))===false)return;notice(label,config[key]+' '+unit);};
+const cycleSetting=(key,label)=>{if(applySetting(key,cycleValue([...$(key).options].map(option=>option.value),String(config[key])))===false)return;notice(label,optionText(key,config[key]));};
 const toggleSetting=(key,label)=>{applySetting(key,!config[key]);notice(label,config[key]?'On':'Off');};
 const shortcutActions={
   bowl:()=>nextBall(),
@@ -358,17 +399,17 @@ const shortcutActions={
   speedUp:()=>stepSetting('speed',5,BOWLERS[config.bowler].min,BOWLERS[config.bowler].max,'Release speed','km/h'),
   speedSpread:()=>cycleSetting('speedSpread','Pace variation'),
   length:()=>cycleSetting('length','Length'),line:()=>cycleSetting('line','Line'),
-  pitch:()=>{applySetting('pitch',cycleValue(Object.keys(PITCHES),config.pitch));notice('Surface',PITCHES[config.pitch].name);},
+  pitch:()=>{if(applySetting('pitch',cycleValue(Object.keys(PITCHES),config.pitch))===false)return;notice('Surface',PITCHES[config.pitch].name);},
   weather:()=>cycleSetting('weather','Sky & light'),
   windDown:()=>stepSetting('wind',-5,-25,25,'Crosswind','km/h'),windUp:()=>stepSetting('wind',5,-25,25,'Crosswind','km/h'),
   ageDown:()=>stepSetting('age',-10,0,80,'Ball age','overs'),ageUp:()=>stepSetting('age',10,0,80,'Ball age','overs'),
   timeScale:()=>cycleSetting('timeScale','Simulation speed'),swipe:()=>{if(battingMode==='flow')cycleSetting('trigger','Swing trigger');else if(battingMode==='manual')cycleSetting('swipe','Swipe length');else notice('Swing trigger · swipe length','Available in Flow or Manual batting');},
   guide:()=>toggleSetting('guide','Bat guide & ball trail'),auto:()=>toggleSetting('auto','Continuous deliveries'),
   sound:()=>{toggleSound();notice('Sound',config.audio?'On':'Off');},fullscreen:()=>toggleFullscreen(),
-  conditions:()=>togglePanel('setup'),shortcuts:()=>togglePanel('shortcuts'),help:()=>showHelp(),
+  sheet:()=>{if(phase!=='intro')openSheet();},chases:()=>openChases(),conditions:()=>togglePanel('setup'),shortcuts:()=>togglePanel('shortcuts'),help:()=>showHelp(),
 };
 document.addEventListener('keydown',event=>{
-  if($('help-dialog').open)return;
+  if(dialogOpen())return;
   if(event.code==='Escape'&&openPanelName){closePanel();return;}
   // Typing into a control is never a shortcut; a focused button keeps only the keys that press it.
   const tag=document.activeElement?.tagName;
@@ -391,24 +432,103 @@ document.addEventListener('visibilitychange',()=>{
 });
 $('start-button').addEventListener('click',nextBall);$('next-button').addEventListener('click',nextBall);$('pause-button').addEventListener('click',()=>pause());$('resume-button').addEventListener('click',()=>pause(false));
 $('start-slow-button').addEventListener('click',()=>{if(!ready)return;config.timeScale=.5;config.line='middle';syncControls();savePreferences();nextBall();});
-$('reset-session').addEventListener('click',()=>{phaseTime=0;delivery=null;ballsFaced=controlCount=cleanCount=ballSerial=runs=wickets=0;lastExit=null;sessionSeconds=0;resultCounted=false;resultRealTime=0;contactFlash=0;clearInput();resetBatControl(batControl,config.hand);$('intro').classList.add('hidden');$('shot-feedback').classList.add('hidden');viewport.classList.add('playing');setPhase('ready');setState('Ready when you are');$('next-button').disabled=false;pause(false);closePanel();view?.resetWicket();applyEnvironment();updateStats();});
+function resetSession(){phaseTime=0;delivery=null;ballsFaced=controlCount=cleanCount=ballSerial=runs=wickets=0;log.length=0;lastExit=null;sessionSeconds=0;resultCounted=false;resultRealTime=0;contactFlash=0;clearInput();resetBatControl(batControl,config.hand);$('intro').classList.add('hidden');$('shot-feedback').classList.add('hidden');viewport.classList.add('playing');setPhase('ready');setState('Ready when you are');$('next-button').disabled=false;pause(false);closePanel();view?.resetWicket();syncControls();applyEnvironment();updateStats();}
+$('reset-session').addEventListener('click',()=>{if(chase)startChase(chase.level);else resetSession();});
+
+// ---------------------------------------------------------------- run chases and the session sheet
+// Both dialogs hold the game still while they are up, and give back whatever pause state they found.
+const dialogWasPaused=new Map();
+function openDialog(id){if(dialogOpen()||!ready)return false;if(openPanelName)closePanel();dialogWasPaused.set(id,paused);pause(true);$(id).showModal();return true;}
+// The browser sends `close` a moment after the call, by when another dialog may be up, so closing here settles the pause state at once.
+function settleDialog(id){const was=dialogWasPaused.get(id);if(was===undefined)return;dialogWasPaused.delete(id);if(!was)pause(false);}
+function closeDialog(id){if(!$(id).open)return;$(id).close();settleDialog(id);}
+for(const id of ['chase-dialog','sheet-dialog'])$(id).addEventListener('close',()=>settleDialog(id));
+const starText=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+function openChases(){
+  if(dialogOpen()||!ready)return;
+  const list=$('chase-list');list.replaceChildren();
+  for(const level of CHASES){
+    const record=records[level.id],row=document.createElement('button');row.className='chase-row';row.type='button';
+    const part=(tag,className,text)=>{const el=document.createElement(tag);el.className=className;el.textContent=text;row.append(el);return el;};
+    part('strong','chase-name',level.name);part('span','chase-target',`${level.target} off ${level.balls}`);
+    part('span','chase-note',`${level.note} ${level.wickets} wickets.`);
+    part('span','chase-stars',record?.stars?starText(record.stars):record?.played?`Best ${record.best}`:'Not played').setAttribute('aria-label',record?.stars?`${record.stars} of 3 stars`:record?.played?`Best score ${record.best}`:'Not played');
+    row.addEventListener('click',()=>startChase(level));list.append(row);
+  }
+  openDialog('chase-dialog');
+}
+function startChase(level){
+  if(!ready)return;
+  closeDialog('chase-dialog');closeDialog('sheet-dialog');
+  chase=createChase(level,Date.now());chaseBall=chaseConditions(chase);chaseOver=0;
+  resetSession();unlockAudio();notice(level.name,`${level.target} off ${level.balls} · ${bowlingStyle(chaseBall)}`);$('game').focus({preventScroll:true});
+}
+function leaveChase(){chase=null;chaseBall=null;resetSession();$('game').focus({preventScroll:true});}
+const KEYS={dot:'dot',runs:'runs',four:'four',six:'four',out:'out'};
+const timingText=ms=>ms===null?'—':ms===0?'On the dot':`${Math.abs(ms)} ms ${ms>0?'early':'late'}`;
+const ballText=e=>`Ball ${e.number} · ${e.speed} km/h · ${e.shot}${e.offset===null?'':' · '+timingText(e.offset)} · ${e.call}`;
+// One mark per ball. Wickets are crosses and dots hollow, so the outcome never rests on colour alone.
+function mark(e,p,index){
+  const x=p.x.toFixed(1),y=p.y.toFixed(1),kind=KEYS[e.kind];
+  const shape=kind==='out'?`<path class="mark out" d="M${p.x-3.4} ${p.y-3.4}l6.8 6.8m0-6.8l-6.8 6.8"/>`:`<circle class="mark ${kind}" cx="${x}" cy="${y}" r="${kind==='dot'?2.8:3.6}"/>`;
+  return `<g class="ball" data-ball="${index}" tabindex="0" role="img" aria-label="${ballText(e)}"><circle class="hit" cx="${x}" cy="${y}" r="8"/>${shape}</g>`;
+}
+function drawSheet(){
+  const s=summarise(log),final=chase&&chase.status!=='live',v=chase?verdict(chase):null,set=conditions().field==='set',stars=final?starsFor(chase):0;
+  $('sheet-eyebrow').textContent=chase?chase.level.name+(stars?' · '+starText(stars):''):'Session sheet';
+  $('sheet-title').textContent=v?v.title:'Your session';
+  $('sheet-detail').textContent=v?v.detail:set?'Every ball since you took guard.':'Runs here are what each hit would have brought with the field set.';
+  const figures=[[`${s.runs}/${s.wickets}`,set?'Score':'Match score'],[s.balls,'Balls'],[s.balls?s.strikeRate:'—','Strike rate'],[s.boundaries,'Boundaries'],[s.onTime===null?'—':s.onTime+'%','On time']];
+  $('sheet-figures').innerHTML=figures.map(([value,label])=>`<div><dd>${value}</dd><dt>${label}</dt></div>`).join('');
+  $('sheet-advice').textContent=advice(log,battingMode);
+  const bat=wheelPoint({x:0,z:0}),middle=wheelPoint({x:0,z:-8.84}),strip=wheelPoint({x:-1.5,z:-18.9});
+  $('sheet-wheel').innerHTML=`<circle class="ground" cx="${middle.x}" cy="${middle.y}" r="94"/><rect class="strip" x="${strip.x.toFixed(1)}" y="${strip.y.toFixed(1)}" width="${((bat.x-strip.x)*2).toFixed(1)}" height="${(bat.y-strip.y+3).toFixed(1)}" rx="1"/>`+
+    log.map((e,i)=>{const end=wheelEnd(e);if(!e.hit||!end)return '';return `<g class="ball" data-ball="${i}" tabindex="0" role="img" aria-label="${ballText(e)}"><line class="hit" x1="${bat.x}" y1="${bat.y}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}"/><line class="spoke ${KEYS[e.kind]}" x1="${bat.x}" y1="${bat.y}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}"/>${mark(e,end,i).replace(/<g[^>]*>|<\/g>/g,'')}</g>`;}).join('');
+  const crease=mapPoint({x:0,z:0}).y,stumps=[-.1,0,.1].map(x=>`<line class="stump" x1="${mapPoint({x,z:0}).x}" x2="${mapPoint({x,z:0}).x}" y1="${MAP.height-9}" y2="${MAP.height-2}"/>`).join('');
+  const bands=[['Short',-7],['Good',-4],['Full',-2.1],['Yorker',-.65]].map(([name,z])=>`<text x="4" y="${(mapPoint({x:0,z}).y+3).toFixed(1)}">${name}</text>`).join('');
+  $('sheet-map').innerHTML=`<rect class="strip" width="${MAP.width}" height="${MAP.height}" rx="3"/>${bands}<line class="crease" x1="0" x2="${MAP.width}" y1="${crease}" y2="${crease}"/>${stumps}`+log.map((e,i)=>e.bounce?mark(e,mapPoint(e.bounce),i):'').join('');
+  // Strokes that share a moment stack upward instead of hiding each other.
+  const lanes=[],row=x=>{let n=0;while(lanes.some(l=>l.n===n&&Math.abs(l.x-x)<7.5))n++;lanes.push({x,n});return Math.min(n,18);};
+  $('sheet-timing').innerHTML=`<rect class="window" x="${timingX(-ON_TIME)}" y="4" width="${timingX(ON_TIME)-timingX(-ON_TIME)}" height="152" rx="3"/><line class="axis" x1="4" x2="296" y1="156" y2="156"/>`+
+    [[-100,'100 ms late','start'],[0,'On time','middle'],[100,'100 ms early','end']].map(([ms,text,anchor])=>`<text x="${anchor==='start'?4:anchor==='end'?296:timingX(ms)}" y="171" text-anchor="${anchor}">${text}</text>`).join('')+
+    log.map((e,i)=>{if(e.offset===null)return '';const x=timingX(e.offset);return mark(e,{x,y:150-row(x)*7.6},i);}).join('');
+  const rows=$('sheet-rows');rows.replaceChildren();
+  for(const e of log){const tr=document.createElement('tr');for(const text of [e.number,e.speed,e.shot,timingText(e.offset),e.call]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}rows.append(tr);}
+  $('sheet-charts').hidden=$('sheet-legend').hidden=$('sheet-balls').hidden=!log.length;$('sheet-readout').textContent='';
+  const next=final&&chase.status==='won'?CHASES[CHASES.indexOf(chase.level)+1]:null;
+  $('sheet-first').textContent=final?(next?`Next: ${next.name}`:'Play it again'):'Back to the crease';
+  $('sheet-second').textContent=chase?final?'All chases':'Leave the chase':'Chase a target';
+}
+function openSheet(){if(phase==='intro'||!openDialog('sheet-dialog'))return;drawSheet();}
+for(const type of ['pointerover','focusin'])$('sheet-charts').addEventListener(type,event=>{
+  const ball=event.target.closest?.('[data-ball]'),e=ball&&log[Number(ball.dataset.ball)];if(e)$('sheet-readout').textContent=ballText(e);
+});
+$('sheet-first').addEventListener('click',()=>{
+  if(!chase||chase.status==='live'){dialogWasPaused.set('sheet-dialog',false);closeDialog('sheet-dialog');return;}
+  startChase(chase.status==='won'&&CHASES[CHASES.indexOf(chase.level)+1]||chase.level);
+});
+$('sheet-second').addEventListener('click',()=>{const over=chase&&chase.status!=='live';closeDialog('sheet-dialog');if(chase&&!over)leaveChase();else openChases();});
+$('close-sheet').addEventListener('click',()=>closeDialog('sheet-dialog'));$('close-chases').addEventListener('click',()=>closeDialog('chase-dialog'));
+for(const id of ['sheet-button','pause-sheet-button'])$(id).addEventListener('click',openSheet);
+for(const id of ['chase-button','pause-chases-button'])$(id).addEventListener('click',openChases);
+$('leave-chase-button').addEventListener('click',leaveChase);
 function toggleSound(){config.audio=!config.audio;audio.setEnabled(config.audio);if(config.audio)unlockAudio();syncControls();savePreferences();}
 for(const id of ['sound-button','menu-sound-button'])$(id).addEventListener('click',toggleSound);
 async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{for(const id of ['fullscreen-button','menu-fullscreen-button'])$(id).title='Fullscreen is unavailable in this browser';}}
 for(const id of ['fullscreen-button','menu-fullscreen-button'])$(id).addEventListener('click',toggleFullscreen);
 document.addEventListener('fullscreenchange',()=>{const label=document.fullscreenElement?'Exit fullscreen':'Enter fullscreen';for(const id of ['fullscreen-button','menu-fullscreen-button'])$(id).setAttribute('aria-label',label);$('menu-fullscreen-button').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
 let helpWasPaused=false;
-function showHelp(){if($('help-dialog').open)return;helpWasPaused=paused;pause(true);$('help-dialog').showModal();}
+function showHelp(){if(dialogOpen())return;helpWasPaused=paused;pause(true);$('help-dialog').showModal();}
 for(const id of ['help-button','menu-help-button'])$(id).addEventListener('click',showHelp);for(const id of ['close-help','help-done'])$(id).addEventListener('click',()=>$('help-dialog').close());$('help-dialog').addEventListener('close',()=>{if(!helpWasPaused)pause(false);if(phase==='intro')$('menu-help-button').focus({preventScroll:true});});
-function showError(error){console.error(error);$('error-message').textContent='The 3D scene or its assets could not load. Check your connection and WebGL 2 support, then try again.';$('error-overlay').classList.remove('hidden');$('start-button').disabled=true;$('start-slow-button').disabled=true;$('next-button').disabled=true;ready=false;}
+function showError(error){console.error(error);$('error-message').textContent='The 3D scene or its assets could not load. Check your connection and WebGL 2 support, then try again.';$('error-overlay').classList.remove('hidden');$('start-button').disabled=true;$('start-slow-button').disabled=$('chase-button').disabled=true;$('next-button').disabled=true;ready=false;}
 syncControls();updateStats();
 // Preview builds carry their branch and commit; production builds carry no label.
 const buildLabel=document.querySelector('meta[name="cricsim-build"]')?.content;
 if(buildLabel){$('build-label').textContent=buildLabel;$('build-label').hidden=false;}
-$('start-button').disabled=true;$('start-slow-button').disabled=true;$('next-button').disabled=true;
+$('start-button').disabled=true;$('start-slow-button').disabled=$('chase-button').disabled=true;$('next-button').disabled=true;
 try{
   $('asset-status').textContent='Preparing the nets…';
-  const {createScene}=await import('./scene.js');view=await createScene(canvas,status=>{$('asset-status').textContent=status;},activeQuality);applyGraphicsQuality();applyEnvironment();ready=true;$('start-button').disabled=false;$('start-slow-button').disabled=false;$('next-button').disabled=false;
+  const {createScene}=await import('./scene.js');view=await createScene(canvas,status=>{$('asset-status').textContent=status;},activeQuality);applyGraphicsQuality();applyEnvironment();ready=true;$('start-button').disabled=false;$('start-slow-button').disabled=$('chase-button').disabled=false;$('next-button').disabled=false;
   $('asset-status').textContent='Ready to play';
   function updateMenuFrame(){
     if(phase!=='intro'){view.setMenuFrame(null);return;}
@@ -420,7 +540,7 @@ try{
   $('intro').addEventListener('scroll',updateMenuFrame,{passive:true});updateMenuFrame();
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();pause(true);$('error-message').textContent='The graphics connection was interrupted. Reload to return to the nets.';showError(new Error('WebGL context lost'));});
   // Read-only inspection hook for browser checks and reproducible GPU budgets.
-  Object.defineProperty(window,'cricsim',{value:Object.freeze({get phase(){return phase;},get ball(){return delivery?{x:delivery.p.x,y:delivery.p.y,z:delivery.p.z,time:delivery.time,hit:delivery.hit}:null;},get stroke(){return {...strokeSnapshot(batControl),mode:battingMode,target:{...target},cancelled:batControl.cancelled,trigger:batControl.trigger,armed:batControl.armed,pointerSpeed:batControl.pointerSpeed};},get score(){return {runs,wickets,call:delivery?.call?.call??null,play:delivery?.play?.kind??null};},get performance(){return {mode:graphicsMode,autoLevel:appliedAutoLevel,targetFps:targetRenderFps({phase,paused,hidden:document.hidden,mode:graphicsMode,autoLevel:appliedAutoLevel}),...view.getPerformanceInfo()};},project(p){return {...view.project(p)};}})});
+  Object.defineProperty(window,'cricsim',{value:Object.freeze({get phase(){return phase;},get ball(){return delivery?{x:delivery.p.x,y:delivery.p.y,z:delivery.p.z,time:delivery.time,hit:delivery.hit}:null;},get stroke(){return {...strokeSnapshot(batControl),mode:battingMode,target:{...target},cancelled:batControl.cancelled,trigger:batControl.trigger,armed:batControl.armed,pointerSpeed:batControl.pointerSpeed};},get score(){return {runs,wickets,call:delivery?.call?.call??null,play:delivery?.play?.kind??null};},get chase(){return chase?{id:chase.level.id,status:chase.status,runs:chase.runs,wickets:chase.wickets,balls:chase.balls,equation:equation(chase)}:null;},get performance(){return {mode:graphicsMode,autoLevel:appliedAutoLevel,targetFps:targetRenderFps({phase,paused,hidden:document.hidden,mode:graphicsMode,autoLevel:appliedAutoLevel}),...view.getPerformanceInfo()};},project(p){return {...view.project(p)};}})});
   const reticle=$('reticle'),batGuide=$('bat-guide'),guideFace=$('bat-guide-face'),shotLabel=$('shot-name'),swingLabel=$('swing-state'),strokeMeter=$('stroke-meter'),trimLabel=$('bat-trim'),sessionClock=$('session-time'),nextButton=$('next-button');
   const swingNames={guard:'Aim · hold · swipe',load:'Backlift · swipe through',swing:'Committed · through the ring',follow:'Follow-through',recover:'Returning to guard'};
   const standardSwingNames={guard:coarsePointer?'Aim · tap to swing':'Aim · click to swing',load:'Backlift · aim can adjust',swing:'Swing · aim locked',follow:'Follow-through',recover:'Returning to guard'};
@@ -477,7 +597,10 @@ try{
       // Keep collision and bat integration at 240 Hz even in 30 fps Eco mode.
       accumulator+=delta*config.timeScale;let steps=0;
       while(accumulator>=DT&&steps<30){tick(DT);accumulator-=DT;steps++;}
-      if(phase==='result'){resultRealTime+=delta;if(resultRealTime>.8&&nextButton.disabled)nextButton.disabled=false;if(config.auto&&resultRealTime>3)nextBall();}
+      if(phase==='result'){resultRealTime+=delta;if(resultRealTime>.8&&nextButton.disabled)nextButton.disabled=false;
+        // The sheet comes up by itself, once, after the last ball of a chase has been seen through.
+        if(chase&&chase.status!=='live'){if(delivery?.call&&(chaseOver+=delta)>2.2){chaseOver=-Infinity;openSheet();}}
+        else if(config.auto&&resultRealTime>3)nextBall();}
       contactFlash=Math.max(0,contactFlash-delta);
     }else accumulator=0;
     if(graphicsMode==='auto'){
@@ -491,9 +614,9 @@ try{
     if(pacer.due(now,fps,dirty)){
       dirty=false;
       const visualDelta=lastRenderTime?Math.min((now-lastRenderTime)/1000,.1):0;lastRenderTime=now;
-      if(!paused)view.animateBowler(phase,phase==='runup'?phaseTime:delivery?.time??0,phase==='intro'||phase==='ready'?config:deliveryConfig);
+      if(!paused)view.animateBowler(phase,phase==='runup'?phaseTime:delivery?.time??0,phase==='intro'||phase==='ready'?conditions():deliveryConfig);
       view.updateGaze(delivery,visualDelta,paused);view.updateBat(bat);view.updateBall(delivery,config.guide);
-      const field=phase==='intro'||phase==='ready'?config:deliveryConfig;if(field.field==='set')view.updateFielders(fieldersAt(delivery?.play,delivery?.time??0,field.hand));view.render();updateHud();
+      const field=phase==='intro'||phase==='ready'?conditions():deliveryConfig;if(field.field==='set')view.updateFielders(fieldersAt(delivery?.play,delivery?.time??0,field.hand));view.render();updateHud();
     }
     // A paused canvas is retained. Resize, quality changes, and resume explicitly
     // invalidate it; hidden tabs schedule neither simulation nor graphics work.

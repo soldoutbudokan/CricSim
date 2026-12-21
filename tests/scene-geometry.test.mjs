@@ -8,7 +8,7 @@ import { DEFAULTS, DT, createDelivery, stepDelivery } from '../dist/physics.js';
 import { createBatControl, moveBatTarget, startStroke, stepBat } from '../dist/bat-control.js';
 import { qualityProfile } from '../dist/render-policy.js';
 import { bladeGeometry } from '../dist/equipment.js';
-import { BOUNDARY, FIELD, playOut, fieldersAt } from '../dist/fielding.js';
+import { BOUNDARY, FIELD, SURROUNDS, playOut, fieldersAt } from '../dist/fielding.js';
 
 // Execute the shipped scene and its modelling code. Only browser/GPU boundaries
 // are replaced: all meshes, materials, matrices and geometry are real Three.js.
@@ -277,10 +277,20 @@ test('a set field takes the nets down, puts up the rope and ten fielders, and an
   view.setEnvironment(DEFAULTS); view.render();
   const practice = sceneBudget(scene);
   assert.ok(!named('Boundary rope').visible && fielders.every(m => !m.visible) && nets.every(m => m.visible), 'the nets are up by default');
+  const surrounds = named('Surrounds'), shadows = named('Fielder shadows'), corner = new THREE.Vector3();
+  // Nearest corner of anything standing in the surrounds to the middle of the ground.
+  const nearest = () => {
+    scene.updateMatrixWorld(true); let near = Infinity;
+    surrounds.traverse(o => { const at = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!at) return; for (let i = 0; i < at.count; i++) { corner.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld); near = Math.min(near, Math.hypot(corner.x - BOUNDARY.x, corner.z - BOUNDARY.z)); } });
+    return near;
+  };
+  assert.ok(surrounds.scale.x === 1 && !shadows.visible);
   for (const hand of ['right', 'left']) {
     const config = { ...DEFAULTS, hand, field: 'set' };
     view.setEnvironment(config);
     assert.ok(named('Boundary rope').visible && fielders.every(m => m.visible) && nets.every(m => !m.visible), 'a set field has no nets');
+    assert.equal(surrounds.scale.x, SURROUNDS.scale); assert.ok(shadows.visible && shadows.count === FIELD.length);
+    assert.ok(nearest() > BOUNDARY.radius + .5, 'nothing stands inside the rope');
     assert.equal(named('Fielder torsos').count, FIELD.length); assert.equal(named('Fielder legs').count, FIELD.length * 2);
     const d = createDelivery(config, 42); d.p = { x: 0, y: .6, z: -.3 }; d.v = { x: 6 * (hand === 'left' ? -1 : 1), y: 1, z: -18 }; d.hit = true; d.contactTime = d.time; d.bounces = 1; d.contact = { x: 0, y: 0, edge: false, quality: .9 };
     const play = playOut(d, config);
@@ -299,6 +309,6 @@ test('a set field takes the nets down, puts up the rope and ten fielders, and an
     assert.ok(field.draws <= practice.draws, 'the fielders cost no more draw submissions than the nets they replace');
   }
   view.setEnvironment(DEFAULTS);
-  assert.ok(nets.every(m => m.visible) && !named('Boundary rope').visible, 'back to the nets');
+  assert.ok(nets.every(m => m.visible) && !named('Boundary rope').visible && surrounds.scale.x === 1 && surrounds.position.length() === 0, 'back to the nets, with the surrounds where they were');
   assert.deepEqual(errors, []);
 });

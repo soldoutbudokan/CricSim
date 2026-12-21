@@ -27,7 +27,7 @@ test('keys match by physical code, punctuation by character, and browser chords 
   assert.equal(matchShortcut(press('KeyB', { ctrlKey: true }), state), null);
   assert.equal(matchShortcut(press('KeyB', { metaKey: true }), state), null);
   assert.equal(matchShortcut(press('KeyB', { shiftKey: true }), state), null);
-  assert.equal(matchShortcut(press('KeyZ'), state), null);
+  assert.equal(matchShortcut(press('Backquote'), state), null);
   assert.equal(matchShortcut(null, state), null);
 });
 

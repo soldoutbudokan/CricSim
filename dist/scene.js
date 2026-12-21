@@ -8,7 +8,7 @@ import { bladeGeometry, gloveGeometry, paddedPanel, createGloveMaterial } from '
 import { batBasis, random } from './physics.js';
 import { CONTACT_Z } from './bat-control.js';
 import { BATTING_VIEW, batterMotion, battingFov } from './batter-motion.js';
-import { BOUNDARY, FIELD } from './fielding.js';
+import { BOUNDARY, FIELD, SURROUNDS } from './fielding.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
@@ -438,6 +438,9 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   tufts.computeBoundingSphere(); scene.add(tufts);
 
   // ---------------------------------------------------------------- surroundings
+  // One group, so a set field can move it all out beyond the rope at once. The benches
+  // and the kit in the lanes are separate: they go away with the nets.
+  const surrounds = new THREE.Group(); surrounds.name = 'Surrounds'; scene.add(surrounds);
   const boards = weatherboardTextures(), slates = slateTextures();
   const creamMat = new THREE.MeshStandardMaterial({ color: '#efebdd', roughness: .85, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
   const slateMat = new THREE.MeshStandardMaterial({ color: '#3a5648', roughness: .8, map: slates.map, bumpMap: slates.bump, bumpScale: .02 });
@@ -446,7 +449,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const timberMat = new THREE.MeshStandardMaterial({ color: '#6a5541', roughness: .9, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 });
   const trimMat = new THREE.MeshStandardMaterial({ color: '#f1ede1', roughness: .8 });
-  const cream = [], trim = [], slate = [], deck = [], glass = [], timber = [], steel = [], props = [];
+  const cream = [], trim = [], slate = [], deck = [], glass = [], timber = [], steel = [], props = [], kitDeck = [], kitSteel = [], kit = [];
   const roofPitch = Math.atan2(1.41, 3.5);
   const building = (cx, cz, w, h, d, walls = cream) => {
     const bump = [w / 2.4, h / 2.4];
@@ -478,10 +481,10 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   deck.push({ g: new THREE.BoxGeometry(1.0, 2.2, .1), m: mat4(24, 1.1, -33.44) });
   trim.push({ g: new THREE.BoxGeometry(1.2, .1, .14), m: mat4(24, 2.25, -33.42) }, { g: new THREE.BoxGeometry(.1, 2.3, .14), m: mat4(23.45, 1.15, -33.42) }, { g: new THREE.BoxGeometry(.1, 2.3, .14), m: mat4(24.55, 1.15, -33.42) });
   for (const py of [.55, 1.55]) for (const px of [-.22, .22]) timber.push({ g: new THREE.BoxGeometry(.32, .7, .03), m: mat4(24 + px, py, -33.4) });
-  props.push({ g: new THREE.CylinderGeometry(.018, .018, .12, 8), m: mat4(24.36, 1.05, -33.36, Math.PI / 2), c: '#c9a24c' });
+  kit.push({ g: new THREE.CylinderGeometry(.018, .018, .12, 8), m: mat4(24.36, 1.05, -33.36, Math.PI / 2), c: '#c9a24c' });
   for (const bx of [19, 29]) { deck.push({ g: new THREE.BoxGeometry(1.8, .05, .4), m: mat4(bx, .9, -33.0) }, { g: new THREE.BoxGeometry(1.8, .4, .05), m: mat4(bx, 1.2, -33.22, -.15) }); for (const s of [-1, 1]) steel.push({ g: new THREE.BoxGeometry(.05, .45, .4), m: mat4(bx + s * .8, .67, -33.0) }); }
   timber.push({ g: new THREE.BoxGeometry(.7, 1.4, .7), m: mat4(29.5, 4.9, -37), uv: [.3, .6] }); slate.push({ g: new THREE.BoxGeometry(.82, .08, .82), m: mat4(29.5, 5.62, -37), uv: [.3, .3] }); deck.push({ g: new THREE.CylinderGeometry(.11, .13, .4, 10), m: mat4(29.5, 5.85, -37) });
-  const clockFace = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshStandardMaterial({ map: clockTexture(), roughness: .6 })); clockFace.position.set(14.44, 4.2, -37); clockFace.rotation.y = -Math.PI / 2; scene.add(clockFace);
+  const clockFace = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshStandardMaterial({ map: clockTexture(), roughness: .6 })); clockFace.position.set(14.44, 4.2, -37); clockFace.rotation.y = -Math.PI / 2; surrounds.add(clockFace);
   // Groundsman's shed in dark-stained timber, with a plank door, a window, a water butt and the heavy roller parked beside it.
   building(-21, -35, 6, 2.8, 4, timber);
   deck.push({ g: new THREE.BoxGeometry(.9, 1.9, .1), m: mat4(-21, .95, -32.95) });
@@ -489,29 +492,30 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   for (let i = 0; i < 4; i++) timber.push({ g: new THREE.BoxGeometry(.03, 1.8, .03), m: mat4(-21.33 + i * .22, .95, -32.9) });
   glass.push({ g: new THREE.PlaneGeometry(.8, .7), m: mat4(-19.3, 1.65, -32.98) });
   trim.push({ g: new THREE.BoxGeometry(.95, .07, .08), m: mat4(-19.3, 2.03, -32.96) }, { g: new THREE.BoxGeometry(.95, .07, .12), m: mat4(-19.3, 1.27, -32.94) }, { g: new THREE.BoxGeometry(.07, .8, .08), m: mat4(-19.72, 1.65, -32.96) }, { g: new THREE.BoxGeometry(.07, .8, .08), m: mat4(-18.88, 1.65, -32.96) }, { g: new THREE.BoxGeometry(.04, .7, .06), m: mat4(-19.3, 1.65, -32.97) });
-  props.push({ g: lathe([[0, 0], [.3, 0], [.32, .04], [.33, .5], [.32, .8], [.3, .84], [0, .84]], 14), m: mat4(-24.6, 0, -32.6), c: '#27382c' });
+  kit.push({ g: lathe([[0, 0], [.3, 0], [.32, .04], [.33, .5], [.32, .8], [.3, .84], [0, .84]], 14), m: mat4(-24.6, 0, -32.6), c: '#27382c' });
   steel.push({ g: new THREE.CylinderGeometry(.36, .36, 1.0, 20), m: mat4(-17.4, .36, -33.6, 0, 0, Math.PI / 2) });
-  for (const s of [-1, 1]) props.push({ g: new THREE.BoxGeometry(.05, .05, 1.2), m: mat4(-17.4 + s * .54, .5, -33.0, -.35), c: '#2e4d3a' });
-  props.push({ g: new THREE.CylinderGeometry(.02, .02, 1.14, 8), m: mat4(-17.4, .71, -32.45, 0, 0, Math.PI / 2), c: '#2e4d3a' });
+  for (const s of [-1, 1]) kit.push({ g: new THREE.BoxGeometry(.05, .05, 1.2), m: mat4(-17.4 + s * .54, .5, -33.0, -.35), c: '#2e4d3a' });
+  kit.push({ g: new THREE.CylinderGeometry(.02, .02, 1.14, 8), m: mat4(-17.4, .71, -32.45, 0, 0, Math.PI / 2), c: '#2e4d3a' });
   // Benches beside the lanes and a hedge behind the pavilion.
-  for (const x of [-13.5, 13.5]) { for (let i = 0; i < 3; i++) deck.push({ g: new THREE.BoxGeometry(2.6, .05, .1), m: mat4(x, .48, -13.15 + i * .12) }); for (let j = 0; j < 2; j++) deck.push({ g: new THREE.BoxGeometry(2.6, .1, .05), m: mat4(x, .72 + j * .13, -13.32 - j * .035, -.25) }); for (const s of [-1, 1]) steel.push({ g: new THREE.BoxGeometry(.06, .46, .5), m: mat4(x + s * 1.2, .23, -13.05) }, { g: new THREE.BoxGeometry(.06, .45, .05), m: mat4(x + s * 1.2, .7, -13.3, -.25) }); }
-  const hedge = new THREE.Mesh(new THREE.BoxGeometry(40, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: '#2f4a2a', roughness: 1, bumpMap: leatherBump(), bumpScale: .05 })); hedge.position.set(20, .8, -42.5); scene.add(hedge);
+  for (const x of [-13.5, 13.5]) { for (let i = 0; i < 3; i++) kitDeck.push({ g: new THREE.BoxGeometry(2.6, .05, .1), m: mat4(x, .48, -13.15 + i * .12) }); for (let j = 0; j < 2; j++) kitDeck.push({ g: new THREE.BoxGeometry(2.6, .1, .05), m: mat4(x, .72 + j * .13, -13.32 - j * .035, -.25) }); for (const s of [-1, 1]) kitSteel.push({ g: new THREE.BoxGeometry(.06, .46, .5), m: mat4(x + s * 1.2, .23, -13.05) }, { g: new THREE.BoxGeometry(.06, .45, .05), m: mat4(x + s * 1.2, .7, -13.3, -.25) }); }
+  const hedge = new THREE.Mesh(new THREE.BoxGeometry(40, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: '#2f4a2a', roughness: 1, bumpMap: leatherBump(), bumpScale: .05 })); hedge.position.set(20, .8, -42.5); surrounds.add(hedge);
   // Kit in the lanes: concrete footings under every net post, a ball bucket and kit bags at
   // the far end, cones in the neighbouring lanes, a water bottle. The bowler's marker disc is
   // its own mesh, placed at the start of whichever run-up the conditions choose.
-  for (const x of [-9.6, -3.1, 3.1, 9.6]) for (let z = -24; z <= 4; z += 7) props.push({ g: new THREE.CylinderGeometry(.09, .11, .1, 10), m: mat4(x, .05, z), c: '#a4a39a' });
-  props.push({ g: lathe([[0, 0], [.14, 0], [.145, .02], [.16, .3], [.168, .32], [.152, .32], [.147, .3], [.133, .025], [0, .025]], 16), m: mat4(2.25, 0, -21.6), c: '#eceae2' });
+  for (const x of [-9.6, -3.1, 3.1, 9.6]) for (let z = -24; z <= 4; z += 7) kit.push({ g: new THREE.CylinderGeometry(.09, .11, .1, 10), m: mat4(x, .05, z), c: '#a4a39a' });
+  kit.push({ g: lathe([[0, 0], [.14, 0], [.145, .02], [.16, .3], [.168, .32], [.152, .32], [.147, .3], [.133, .025], [0, .025]], 16), m: mat4(2.25, 0, -21.6), c: '#eceae2' });
   const bag = (x, z, ry) => {
-    props.push({ g: new THREE.CapsuleGeometry(.21, .62, 6, 14), m: mat4(x, .2, z, Math.PI / 2, ry, 0, 1, 1, .85), c: '#1f3a2c' });
-    props.push({ g: new THREE.BoxGeometry(.34, .05, .22), m: mat4(x, .395, z, 0, ry, 0), c: '#d8cfa4' });
-    props.push({ g: new THREE.TorusGeometry(.1, .012, 6, 14, Math.PI), m: mat4(x, .4, z, 0, ry + Math.PI / 2, 0), c: '#141f1a' });
+    kit.push({ g: new THREE.CapsuleGeometry(.21, .62, 6, 14), m: mat4(x, .2, z, Math.PI / 2, ry, 0, 1, 1, .85), c: '#1f3a2c' });
+    kit.push({ g: new THREE.BoxGeometry(.34, .05, .22), m: mat4(x, .395, z, 0, ry, 0), c: '#d8cfa4' });
+    kit.push({ g: new THREE.TorusGeometry(.1, .012, 6, 14, Math.PI), m: mat4(x, .4, z, 0, ry + Math.PI / 2, 0), c: '#141f1a' });
   };
   bag(-2.3, -22.9, .35); bag(8.9, -22.6, -.2); bag(-8.5, -8.2, 1.3);
-  props.push({ g: new THREE.CylinderGeometry(.038, .038, .24, 10), m: mat4(-1.85, .12, -22.4), c: '#2b6fb5' }, { g: new THREE.CylinderGeometry(.02, .02, .03, 8), m: mat4(-1.85, .255, -22.4), c: '#eef0ee' });
-  for (const [x, z] of [[-7.4, -6.2], [-5.4, -6.2], [5.6, -11.5], [7.2, -11.5]]) props.push({ g: new THREE.ConeGeometry(.13, .32, 10), m: mat4(x, .17, z), c: '#f0702a' }, { g: new THREE.BoxGeometry(.3, .02, .3), m: mat4(x, .01, z), c: '#f0702a' });
+  kit.push({ g: new THREE.CylinderGeometry(.038, .038, .24, 10), m: mat4(-1.85, .12, -22.4), c: '#2b6fb5' }, { g: new THREE.CylinderGeometry(.02, .02, .03, 8), m: mat4(-1.85, .255, -22.4), c: '#eef0ee' });
+  for (const [x, z] of [[-7.4, -6.2], [-5.4, -6.2], [5.6, -11.5], [7.2, -11.5]]) kit.push({ g: new THREE.ConeGeometry(.13, .32, 10), m: mat4(x, .17, z), c: '#f0702a' }, { g: new THREE.BoxGeometry(.3, .02, .3), m: mat4(x, .01, z), c: '#f0702a' });
   const markerDisc = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .012, 16), new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: .62 })); markerDisc.position.set(.44, .006, -23.75); markerDisc.receiveShadow = true; scene.add(markerDisc);
-  const addMerged = (parts, material, shadow = true) => { if (!parts.length) return null; const m = new THREE.Mesh(mergeGeometries(parts), material); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+  const addMerged = (parts, material, shadow = true, parent = surrounds) => { if (!parts.length) return null; const m = new THREE.Mesh(mergeGeometries(parts), material); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   addMerged(cream, creamMat); addMerged(trim, trimMat); addMerged(timber, timberMat); addMerged(slate, slateMat); addMerged(deck, deckMat); addMerged(glass, glassMat, false); addMerged(steel, steelMat); addMerged(props, propMat);
+  const laneKit = [addMerged(kitDeck, deckMat, true, scene), addMerged(kitSteel, steelMat, true, scene), addMerged(kit, propMat, true, scene)];
   // Real, bevelled sight-screen boards: shallow gaps, edge thickness and
   // cast shadows replace the painted-on slats of the former single plane.
   const slatParts = [], screenFrame = [], screenTyres = [], screenHubs = [];
@@ -539,15 +543,15 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const lightPositions = [[-13, -30], [13, -30], [-16, 9], [16, 9]], poles = [];
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .35, .25), lampMat, 24); n = 0;
   for (const [x, z] of lightPositions) { poles.push({ g: new THREE.CylinderGeometry(.06, .13, 14, 10), m: mat4(x, 7, z) }, { g: new THREE.BoxGeometry(1.9, .12, .2), m: mat4(x, 13.4, z) }, { g: new THREE.BoxGeometry(1.9, .12, .2), m: mat4(x, 13.9, z) }); for (let i = 0; i < 6; i++) { dummy.position.set(x - .6 + (i % 3) * .6, 13.4 + Math.floor(i / 3) * .5, z + (z < 0 ? .2 : -.2)); dummy.rotation.set(z < 0 ? .5 : -.5, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); lamps.setMatrixAt(n++, dummy.matrix); } }
-  scene.add(lamps); addMerged(poles, steelMat);
+  surrounds.add(lamps); addMerged(poles, steelMat);
   const glowTex = radialTexture(128, [[0, 'rgba(255,240,200,1)'], [.25, 'rgba(255,225,170,0.5)'], [1, 'rgba(255,220,160,0)']]);
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture(256, [[0, 'rgba(255,236,196,1)'], [.08, 'rgba(255,214,150,0.9)'], [.3, 'rgba(255,170,90,0.35)'], [1, 'rgba(255,140,60,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0 })); sunGlow.renderOrder = -1; scene.add(sunGlow);
-  const glows = lightPositions.map(([x, z]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); s.position.set(x, 13.7, z); s.scale.setScalar(4); scene.add(s); return s; });
+  const glows = lightPositions.map(([x, z]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); s.position.set(x, 13.7, z); s.scale.setScalar(4); surrounds.add(s); return s; });
   // Perimeter fence; the photographed HDR tree line stays as the horizon.
   const fenceMat = new THREE.MeshStandardMaterial({ color: '#d9d5c6', roughness: .85 });
   const fencePosts = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, 1.2, .11), fenceMat, 40), rails = []; n = 0;
   for (let i = 0; i < 40; i++) { const a0 = -Math.PI * (.12 + i / 40 * .76), a1 = -Math.PI * (.12 + (i + 1) / 40 * .76); dummy.position.set(Math.cos(a0) * 46, .6, Math.sin(a0) * 46); dummy.rotation.set(0, -a0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); fencePosts.setMatrixAt(n++, dummy.matrix); const p0 = new THREE.Vector3(Math.cos(a0) * 46, 0, Math.sin(a0) * 46), p1 = new THREE.Vector3(Math.cos(a1) * 46, 0, Math.sin(a1) * 46); for (const y of [.55, 1.05]) { p0.y = p1.y = y; rails.push({ g: new THREE.BoxGeometry(.06, .1, p0.distanceTo(p1)), m: new THREE.Matrix4().compose(p0.clone().add(p1).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), p1.clone().sub(p0).normalize()), new THREE.Vector3(1, 1, 1)) }); } }
-  scene.add(fencePosts); addMerged(rails, fenceMat, false);
+  surrounds.add(fencePosts); addMerged(rails, fenceMat, false);
 
   // ---------------------------------------------------------------- wickets
   const stumpMat = new THREE.MeshStandardMaterial({ map: stumpTexture(), roughness: .38, metalness: .05 }), bailMat = new THREE.MeshStandardMaterial({ color: '#d2b878', roughness: .45 });
@@ -790,11 +794,12 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   }
 
   // ---------------------------------------------------------------- camera, gaze, head motion
+  let zoom = 0; // 0 at the crease, 1 following a ball in the deep
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect(), width = Math.max(1, rect.width), height = Math.max(1, rect.height);
     const ratio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio, Math.sqrt(quality.maxPixels / (width * height)));
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.fov = battingFov(camera.aspect); camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = battingFov(camera.aspect) * (1 - .45 * zoom); camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
   const gazeCamera = camera.clone(), gazePoint = new THREE.Vector3().copy(BATTING_VIEW.look), restPoint = gazePoint.clone(), gazeTarget = new THREE.Vector3(), viewQuat = new THREE.Quaternion().copy(camera.quaternion);
@@ -853,6 +858,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
       pixelRatio: renderer.getPixelRatio(), width: canvas.width, height: canvas.height, shadows: renderer.shadowMap.enabled,
       shadowSize: sun.shadow.mapSize.x, grassInstances: tufts.count };
   }
+  const stillView = window.matchMedia?.('(prefers-reduced-motion:reduce)').matches ?? false;
   let lastBallTime = -1, followUntil = 0, frameDt = 0, clock = 0;
   function updateGaze(d, dt, isPaused) {
     if (isPaused) { frameDt = 0; return; }
@@ -870,6 +876,10 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
       const yaw = Math.atan2(gazeTarget.x - cameraBase.x, -(gazeTarget.z - cameraBase.z)); if (Math.abs(yaw) > 1.05) { const r = Math.hypot(gazeTarget.x - cameraBase.x, gazeTarget.z - cameraBase.z); gazeTarget.x = cameraBase.x + Math.sin(Math.sign(yaw) * 1.05) * r; gazeTarget.z = cameraBase.z - Math.cos(1.05) * r; }
     } else if (d.time - lastBallTime > .55 || d.time > followUntil) { gazeTarget.copy(restPoint); rate = 2.2; }
     else gazeTarget.copy(gazePoint);
+    // A ball hit into the deep of a set field is watched through a narrowing view, so the fielder and the rope stay readable.
+    const away = d?.inPlay && d.hit && !stillView ? clamp((Math.hypot(d.p.x - cameraBase.x, d.p.z - cameraBase.z) - 8) / 22, 0, 1) : 0;
+    const wanted = zoom + (away - zoom) * (1 - Math.exp(-dt * (away > zoom ? 3 : 5)));
+    if (Math.abs(wanted - zoom) > 1e-4 || (wanted === 0) !== (zoom === 0)) { zoom = wanted < .002 && away === 0 ? 0 : wanted; camera.fov = battingFov(camera.aspect) * (1 - .45 * zoom); camera.updateProjectionMatrix(); }
     gazePoint.lerp(gazeTarget, 1 - Math.exp(-dt * rate));
     const offset = _v[0].subVectors(gazePoint, cameraBase), horizontal = Math.hypot(offset.x, offset.z);
     offset.y = clamp(offset.y, -.49 * horizontal, 1.2 * horizontal);
@@ -894,7 +904,8 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   // ---------------------------------------------------------------- set field
   // The boundary rope and ten fielders in whites and club-green caps, one instanced
   // mesh per body part. They show only with the set field, which also takes the
-  // nets, their skirts and fittings, the long grass and the spare bat away.
+  // nets, their skirts and fittings, the long grass, the benches and the lane kit away
+  // and moves the surrounds out beyond the rope.
   const rope = new THREE.Mesh(new THREE.TorusGeometry(BOUNDARY.radius, .035, 6, 256), new THREE.MeshStandardMaterial({ color: '#f3f0e4', roughness: .8 }));
   rope.name = 'Boundary rope'; rope.rotation.x = -Math.PI / 2; rope.position.set(BOUNDARY.x, .035, BOUNDARY.z); rope.receiveShadow = true; scene.add(rope);
   const whitesMat = new THREE.MeshStandardMaterial({ color: '#ece8da', roughness: .85 }), skinMat = new THREE.MeshStandardMaterial({ color: '#b48663', roughness: .6 }), capMat = new THREE.MeshStandardMaterial({ color: '#1f3a2c', roughness: .8 });
@@ -905,8 +916,12 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const fielderCaps = fielderPart(mergeGeometries([{ g: new THREE.SphereGeometry(.112, 14, 6, 0, TAU, 0, Math.PI / 2), m: mat4(0, 0, 0) }, { g: new THREE.CylinderGeometry(.09, .09, .012, 14, 1, false, -Math.PI / 2, Math.PI), m: mat4(0, .004, .06, 0, 0, 0, 1, 1, 1.3) }]), capMat, 1, 'Fielder caps');
   const fielderLegs = fielderPart(new THREE.CapsuleGeometry(.07, .74, 4, 10).translate(0, -.44, 0), whitesMat, 2, 'Fielder legs');
   const fielderArms = fielderPart(new THREE.CapsuleGeometry(.045, .5, 4, 8).translate(0, -.29, 0), skinMat, 2, 'Fielder arms');
-  const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat];
-  function setField(on) { rope.visible = on; for (const m of fielderParts) m.visible = on; for (const m of fieldHidden) m.visible = !on; }
+  const fielderShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTexture(64, [[0, 'rgba(8,16,8,.55)'], [.45, 'rgba(8,16,8,.28)'], [1, 'rgba(8,16,8,0)']]), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), FIELDERS);
+  fielderShadows.name = 'Fielder shadows'; fielderShadows.frustumCulled = false; scene.add(fielderShadows); fielderParts.push(fielderShadows);
+  const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat, ...laneKit];
+  function setField(on) { rope.visible = on; for (const m of fielderParts) m.visible = on; for (const m of fieldHidden) m.visible = !on;
+    otherStumps.count = on ? 3 : 9; otherBails.count = on ? 2 : 6; // no stumps on the strips either side of a match pitch
+    const k = on ? SURROUNDS.scale : 1; surrounds.scale.setScalar(k); surrounds.position.set(SURROUNDS.x * (1 - k), 0, SURROUNDS.z * (1 - k)); }
   const fielderBase = new THREE.Matrix4(), fielderTrunk = new THREE.Matrix4(), fielderPose = new THREE.Matrix4(), fielderOut = new THREE.Matrix4();
   const placePart = (mesh, index, parent, x, y, swing = 0) => { fielderPose.makeRotationX(swing).setPosition(x, y, 0); mesh.setMatrixAt(index, fielderOut.multiplyMatrices(parent, fielderPose)); };
   // Each fielder is {x, z, heading, stride, running}: feet on the grass, facing along
@@ -915,7 +930,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     if (!rope.visible || !list) return;
     for (let i = 0; i < FIELDERS; i++) {
       const f = list[i], swing = f.running ? Math.sin(f.stride * 2.4) * .7 : 0;
-      fielderBase.makeRotationY(f.heading).setPosition(f.x, 0, f.z);
+      fielderBase.makeRotationY(f.heading).setPosition(f.x, 0, f.z); fielderShadows.setMatrixAt(i, fielderPose.makeTranslation(f.x, .02, f.z));
       fielderPose.makeRotationX(f.running ? .18 : 0).setPosition(0, .92, 0); fielderTrunk.multiplyMatrices(fielderBase, fielderPose);
       placePart(fielderTorsos, i, fielderTrunk, 0, .38); placePart(fielderHeads, i, fielderTrunk, 0, .8); placePart(fielderCaps, i, fielderTrunk, 0, .83);
       placePart(fielderLegs, i * 2, fielderBase, -.1, .92, swing); placePart(fielderLegs, i * 2 + 1, fielderBase, .1, .92, -swing);

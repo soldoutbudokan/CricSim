@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, DT, OUTFIELD, createDelivery, stepDelivery, clamp } from '../dist/physics.js';
-import { BOUNDARY, FIELD, RUNNING, fieldFor, playOut, fieldersAt, scoreBall, runsFor, runDistance } from '../dist/fielding.js';
+import { BOUNDARY, FIELD, RUNNING, SURROUNDS, fieldFor, playOut, fieldersAt, scoreBall, runsFor, runDistance } from '../dist/fielding.js';
 import { createBatControl, moveBatTarget, startStroke, stepBat, CONTACT_Z, BAT_LIMITS } from '../dist/bat-control.js';
 
 const SET = { ...DEFAULTS, field: 'set' };
@@ -15,7 +15,7 @@ function struck(kmh, direction, elevation, config = SET) {
   return d;
 }
 // The batting-play test's repeatable player, against a seeded delivery in a set field.
-function stroke({ intent = 'grounded', lead = .17, speed = 140 } = {}) {
+function stroke({ intent = 'grounded', lead = .17, speed = 140, duration = .3 } = {}) {
   const config = { ...SET, line: 'middle', speed };
   const probe = createDelivery(config, 42);
   while (probe.p.z < CONTACT_Z) stepDelivery(probe, config);
@@ -25,7 +25,7 @@ function stroke({ intent = 'grounded', lead = .17, speed = 140 } = {}) {
   let started = false;
   while (d.time < probe.time + .3 && !d.hit) {
     if (!started && d.time >= swipeAt - .15) { startStroke(c); started = true; }
-    if (started) moveBatTarget(c, 0, 0, { x: 0, y: clamp((d.time - swipeAt) / .3, 0, 1) * BAT_LIMITS.travel });
+    if (started) moveBatTarget(c, 0, 0, { x: 0, y: clamp((d.time - swipeAt) / duration, 0, 1) * BAT_LIMITS.travel });
     const old = stepBat(c, DT); stepDelivery(d, config, DT, c.pose, old);
   }
   assert.ok(d.hit, `${intent} stroke ${lead}s ahead meets the ball`);
@@ -37,7 +37,9 @@ test('the set field stands inside the rope, mirrors for a left-hander and clears
   for (const f of FIELD) assert.ok(rope(f) < BOUNDARY.radius - 1, `${f.name} inside the rope: ${rope(f).toFixed(1)} m`);
   const left = fieldFor('left');
   FIELD.forEach((f, i) => { assert.equal(left[i].x, -f.x); assert.equal(left[i].z, f.z); });
-  for (const [x, z] of [[13, -30], [-13, -30], [16, 9], [-16, 9], [15.2, -31.35], [-18, -33]]) assert.ok(rope({ x, z }) > BOUNDARY.radius, `${x}, ${z} stands beyond the rope`);
+  // Floodlights, pavilion, shed and sight screen, as the scene moves them out for a set field.
+  const out = ([x, z]) => ({ x: SURROUNDS.x + (x - SURROUNDS.x) * SURROUNDS.scale, z: SURROUNDS.z + (z - SURROUNDS.z) * SURROUNDS.scale });
+  for (const at of [[13, -30], [-13, -30], [16, 9], [-16, 9], [15.2, -31.35], [-18, -33], [0, -26.1], [3.5, -26.1]]) assert.ok(rope(out(at)) > BOUNDARY.radius, `${at} stands beyond the rope`);
 });
 
 test('a hit that carries the rope is six; one that reaches it along the ground is four', () => {
@@ -131,8 +133,8 @@ test('fielders chase: the taker runs onto the ball, two back up, none leave the 
 
 test('real strokes against a seeded delivery end in dots, runs, fours, sixes and catches', () => {
   const outcomes = {};
-  for (const [intent, lead, speed] of [['grounded', .12, 100], ['lofted', .12, 140], ['grounded', .17, 140], ['lofted', .17, 140], ['lofted', .22, 140]]) {
-    const { d, config } = stroke({ intent, lead, speed }), play = playOut(d, config);
+  for (const [intent, lead, speed, duration] of [['grounded', .14, 100, .3], ['lofted', .14, 140, .3], ['grounded', .17, 140, .3], ['lofted', .13, 140, .18], ['lofted', .22, 140, .3]]) {
+    const { d, config } = stroke({ intent, lead, speed, duration }), play = playOut(d, config);
     const call = scoreBall({ hit: true, play });
     outcomes[call.kind] = (outcomes[call.kind] ?? 0) + 1;
   }

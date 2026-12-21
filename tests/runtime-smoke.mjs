@@ -35,9 +35,10 @@ async function boot(saved='eco',battingMode=null,{coarse=false,strike=null}={}){
     releasePointerCapture(){}
     setPointerCapture(){}
     showModal(){this.open=true;}
-    close(){this.open=false;this.dispatch('close');}
+    close(){this.open=false;if(this.id==='help-dialog')this.dispatch('close');else late.push(()=>this.dispatch('close'));}
     click(){assert.ok(!this.disabled,`${this.id} is enabled`);this.dispatch('click');}
   }
+  const late=[]; // a dialog's close event arrives after the call that closed it, as in a browser
   function get(id){assert.ok(ids.has(id),`actual HTML includes #${id}`);if(!elements.has(id))elements.set(id,new Element(id,id==='game'?'canvas':id.includes('button')?'button':'div'));return elements.get(id);}
   const buttons=[...html.matchAll(/<button\b([^>]*)>/g)].flatMap(([,attributes])=>{
     const data=[...attributes.matchAll(/data-(\w+)=["']([^"']+)["']/g)];
@@ -79,16 +80,17 @@ async function boot(saved='eco',battingMode=null,{coarse=false,strike=null}={}){
   }
   const game=new vm.SourceTextModule(code,{context,identifier:path.join(root,'dist/game.js'),importModuleDynamically:dependency});
   await game.link(dependency);await game.evaluate();assert.deepEqual(errors,[],'game boots without caught errors');assert.ok(window.cricsim,'real entrypoint inspection hook exists');
-  function pump(count=1,interval=1000/144){for(let i=0;i<count;i++){now+=interval;const queued=[...raf.values()];raf.clear();assert.ok(queued.length<=1,'only one RAF callback pending');for(const fn of queued)fn(now);assert.ok(raf.size<=1,'loop does not duplicate RAF callbacks');}assert.deepEqual(errors,[]);}
+  function pump(count=1,interval=1000/144){for(const send of late.splice(0))send();for(let i=0;i<count;i++){now+=interval;const queued=[...raf.values()];raf.clear();assert.ok(queued.length<=1,'only one RAF callback pending');for(const fn of queued)fn(now);assert.ok(raf.size<=1,'loop does not duplicate RAF callbacks');}assert.deepEqual(errors,[]);}
   function hide(value){document.hidden=value;document.dispatch('visibilitychange');}
   function quality(value){get('graphics').value=value;get('graphics').dispatch('change');}
   function resize(){for(const observer of resizeObservers)observer.callback([{contentRect:{height:80}}]);}
   function setting(id,value){get(id).value=value;get(id).dispatch('change');}
   function intent(value){const button=buttons.find(el=>el.dataset.intent===value);assert.ok(button,`actual HTML includes ${value} intent`);button.click();}
+  function choose(key,value){buttons.find(el=>el.dataset[key]===value).click();}
   function pointer(type,extra={}){get('game').dispatch(type,{pointerId:1,pointerType:'mouse',button:0,buttons:type==='pointerup'?0:1,isPrimary:true,clientX:640,clientY:360,timeStamp:now,...extra});}
   // A hand for Flow: pointer samples every 8 ms of real time, one frame of simulation every 16 ms, as a 60 Hz loop would see a 120 Hz mouse.
   function hand(from,to,seconds,extra={}){const samples=Math.max(1,Math.round(seconds*120));for(let i=1;i<=samples;i++){const t=i/samples;now+=1000/120;pointer('pointermove',{buttons:0,clientX:from.x+(to.x-from.x)*t,clientY:from.y+(to.y-from.y)*t,...extra});if(i%2===0)pump(1,0);}}
-  return {stats,window,document,get,store,raf,pump,hide,quality,resize,view,setting,intent,pointer,hand};
+  return {stats,window,document,get,store,raf,pump,hide,quality,resize,view,setting,choose,intent,pointer,hand};
 }
 const results=[];
 function passed(name){results.push(name);console.log('PASS '+name);}
@@ -239,4 +241,29 @@ for(const strike of [{x:0,y:-1.5,z:-16.7},{x:12,y:1.4,z:-28},{x:-1,y:9,z:-24}]){
   assert.ok(struck.stats.fielders.every(f=>!f.running),'the field is back in place');
 }
 passed('a struck ball in a set field is chased, called once it is dead and scored once');
+// A run chase from the title screen to the sheet: village green is 8 off 12, and two straight sixes win it.
+const chasing=await boot('eco',null,{strike:{x:0,y:15,z:-30}});
+chasing.setting('bowler','legspin');chasing.choose('pitch','dry');const before=chasing.store.get('cricsim-preferences');
+chasing.get('chase-button').click();assert.equal(chasing.get('chase-dialog').open,true);
+chasing.get('chase-list').children[0].click();chasing.pump();
+const chase=()=>chasing.window.cricsim.chase;
+assert.equal(chasing.get('chase-dialog').open,false);assert.equal(chasing.window.cricsim.phase,'ready');assert.equal(chase().equation,'8 off 12');
+assert.equal(chasing.get('chase-metric').hidden,false);assert.equal(chasing.get('stat-need').innerHTML,'8 off 12');assert.equal(chasing.get('scene-pitch').textContent,'Hard & true');
+assert.equal(chasing.get('bowler').disabled,true);chasing.setting('bowler','offspin');assert.equal(JSON.parse(chasing.store.get('cricsim-preferences')).bowler,'legspin','the chase sets the bowling and leaves the saved choice alone');
+const bowl=()=>{chasing.get('next-button').click();for(let i=0;i<4000&&(chasing.window.cricsim.phase!=='result'||chase()&&chasing.window.cricsim.score.call===null||chasing.get('next-button').disabled);i++)chasing.pump();};
+bowl();assert.equal(chasing.window.cricsim.score.call,'Six');assert.equal(chase().equation,'2 off 11');assert.match(chasing.get('chase-chip').textContent,/ 6$/);
+chasing.get('sheet-button').click();assert.equal(chasing.get('sheet-dialog').open,true);assert.equal(chasing.get('sheet-title').textContent,'Need 2 off 11');assert.equal(chasing.get('sheet-rows').children.length,1);
+chasing.pump(20);assert.equal(chasing.raf.size,0,'the sheet holds the game still');chasing.get('sheet-first').click();chasing.pump();assert.equal(chasing.raf.size,1,'and closing it carries on');
+bowl();assert.equal(chase().status,'won');for(let i=0;i<600&&!chasing.get('sheet-dialog').open;i++)chasing.pump();
+assert.equal(chasing.get('sheet-dialog').open,true,'the sheet comes up at the end');assert.equal(chasing.get('sheet-title').textContent,'Chased down');assert.match(chasing.get('sheet-first').textContent,/^Next: Sunday/);
+assert.deepEqual(JSON.parse(chasing.store.get('cricsim-chases')),{village:{stars:3,best:12,played:1}});
+chasing.get('auto').checked=true;chasing.get('auto').dispatch('change');assert.equal(JSON.parse(chasing.store.get('cricsim-preferences')).auto,true);chasing.get('close-sheet').click();chasing.pump(900);assert.equal(chasing.get('sheet-dialog').open,false,'once closed it stays closed, continuous deliveries or not');chasing.get('auto').checked=false;chasing.get('auto').dispatch('change');
+chasing.get('next-button').click();assert.equal(chasing.get('sheet-dialog').open,true,'until asked for again');
+chasing.get('sheet-second').click();assert.equal(chasing.get('sheet-dialog').open,false);assert.equal(chasing.get('chase-dialog').open,true);chasing.pump(20);assert.equal(chasing.raf.size,0,'the list holds the game still too');
+chasing.get('close-chases').click();chasing.pump();assert.equal(chasing.raf.size,1,'and gives it back');chasing.get('sheet-button').click();
+chasing.get('sheet-first').click();chasing.pump();assert.equal(chase().equation,'17 off 18');assert.equal(chasing.get('stat-balls').innerHTML,'0');
+chasing.get('leave-chase-button').click();chasing.pump();assert.equal(chase(),null);assert.equal(chasing.get('bowler').disabled,false);assert.equal(chasing.get('score-metric').hidden,true);
+assert.deepEqual(JSON.parse(chasing.store.get('cricsim-preferences')),{...JSON.parse(before),auto:false});assert.equal(chasing.get('scene-pitch').textContent,'Dry & worn','back to the player’s own nets');
+bowl();assert.match(chasing.get('feedback-call').textContent,/^In a match: Six$/,'the nets say what a hit would have been worth');
+passed('a run chase is picked, locked to its own conditions, scored, won, saved, followed by the next and left for the nets');
 console.log(JSON.stringify({checks:results.length,renderedFrames:app.stats.renders,batSteps:app.stats.batSteps,deliverySteps:app.stats.physicsSteps,errors:0},null,2));

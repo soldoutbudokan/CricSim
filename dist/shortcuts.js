@@ -33,6 +33,8 @@ export const SHORTCUTS = [
   { id: 'auto', group: 'Practice tools', keys: ['KeyX'], label: 'Continuous deliveries' },
   { id: 'sound', group: 'Interface', keys: ['KeyM'], label: 'Sound' },
   { id: 'fullscreen', group: 'Interface', keys: ['KeyF'], label: 'Fullscreen' },
+  { id: 'sheet', group: 'Interface', keys: ['KeyI'], label: 'Session sheet' },
+  { id: 'chases', group: 'Interface', keys: ['KeyZ'], label: 'Run chases' },
   { id: 'conditions', group: 'Interface', keys: ['KeyN'], label: 'Conditions drawer' },
   { id: 'shortcuts', group: 'Interface', keys: ['Slash'], label: 'This shortcuts list', character: '/' },
   { id: 'help', group: 'Interface', keys: ['Question'], label: 'How to play', character: '?' },
