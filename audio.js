@@ -88,7 +88,7 @@ export class NetsAudio {
     osc.onended=()=>{osc.disconnect();g.disconnect();};
   }
   // Public cues ------------------------------------------------------------
-  // kind: contact | bounce | wicket | net | step. detail: { quality, edge, exitSpeed, defending, impactSpeed }
+  // kind: contact | bounce | wicket | net | step | applause. detail: { quality, edge, exitSpeed, defending, impactSpeed }
   play(kind,position={x:0,z:0},strength=1,detail={}){
     if(!this.context||!this.enabled||this.context.state!=='running')return;
     const ctx=this.context,t=ctx.currentTime+.002;
@@ -98,6 +98,7 @@ export class NetsAudio {
       else if(kind==='wicket')this.wicket(position,t);
       else if(kind==='net')this.net(position,strength,t);
       else if(kind==='step')this.step(position,strength,t);
+      else if(kind==='applause')this.applause(strength,t);
     }catch{/* A failed cue never interrupts play. */}
   }
   contact(position,strength,{quality=.6,edge=false,exitSpeed=60,defending=false},t){
@@ -154,6 +155,27 @@ export class NetsAudio {
     this.burst(pan,t,{type:'lowpass',frequency:140,q:.5,gain:.10*power,attack:.004,decay:.08});
     this.burst(pan,t+.05,{type:'highpass',frequency:2400,q:.5,gain:.03*power,attack:.02,decay:.2});
     done(.5);
+  }
+  // A few dozen pairs of hands round the rope. The claps are painted once into a buffer and replayed.
+  applause(strength,t){
+    const ctx=this.context;
+    if(!this.claps){
+      const rate=ctx.sampleRate,length=Math.floor(rate*2.6);this.claps=ctx.createBuffer(2,length,rate);
+      for(let c=0;c<2;c++){
+        const out=this.claps.getChannelData(c);
+        for(let hands=0;hands<26;hands++){
+          const gap=.19+Math.random()*.12,level=.05+Math.random()*.09;
+          for(let at=Math.random()*.3;at<2.5;at+=gap*(.85+Math.random()*.3)){
+            const start=Math.floor(at*rate),fade=Math.min(1,at/.25)*Math.max(0,1-at/2.5),span=Math.floor(rate*.012);
+            for(let i=0;i<span&&start+i<length;i++)out[start+i]+=(Math.random()*2-1)*level*fade*Math.exp(-i/(rate*.0028));
+          }
+        }
+      }
+    }
+    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();
+    source.buffer=this.claps;filter.type='bandpass';filter.frequency.value=1350;filter.Q.value=.45;g.gain.value=.5*Math.min(1.4,strength);
+    source.connect(filter);filter.connect(g);g.connect(this.master);source.start(t);
+    source.onended=()=>{source.disconnect();filter.disconnect();g.disconnect();};
   }
   step(position,strength,t){
     const {pan,level,done}=this.channel(position,.14);

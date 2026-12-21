@@ -10,8 +10,8 @@
   <link rel="preload" href="./fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/newsreader-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=063c440cebbba0a8">
-  <link rel="stylesheet" href="./menu.css?v=063c440cebbba0a8">
+  <link rel="stylesheet" href="./style.css?v=a4d856b168ec6516">
+  <link rel="stylesheet" href="./menu.css?v=a4d856b168ec6516">
 </head>
 <body>
   <main>
@@ -25,10 +25,11 @@
       <header class="hud hud-top">
         <div class="hud-cluster hud-left">
           <a class="brand" href="./" aria-label="CricSim home"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 23V7m7 16V7m7 16V7M5 4h18"/></svg><span>CricSim<i aria-hidden="true">.</i></span></a>
-          <div class="chips conditions-label"><span class="chip" id="scene-weather">Clear afternoon</span><span class="chip" id="scene-pitch">Hard &amp; true</span><span class="chip chip-mode" id="clock-label">Real time · 1×</span></div>
+          <div class="chips conditions-label"><span class="chip chip-chase" id="chase-chip" hidden></span><span class="chip" id="scene-weather">Clear afternoon</span><span class="chip" id="scene-pitch">Hard &amp; true</span><span class="chip chip-mode" id="clock-label">Real time · 1×</span></div>
         </div>
         <div class="scorebug" role="group" aria-label="This session">
           <div class="metric scorebug-time"><strong id="session-time">00:00</strong><span><i class="live-dot" aria-hidden="true"></i>Session</span></div>
+          <div class="metric metric-need" id="chase-metric" hidden><strong id="stat-need">—</strong><span id="stat-need-label">To win</span></div>
           <div class="metric" id="score-metric" hidden><strong id="stat-score">0/0</strong><span>Score</span></div>
           <div class="metric"><strong id="stat-balls">0</strong><span>Balls</span></div>
           <div class="metric"><strong id="stat-control">—</strong><span>Control</span></div>
@@ -36,6 +37,7 @@
           <div class="metric metric-exit"><strong id="stat-exit">— <small>km/h</small></strong><span>Exit</span></div>
         </div>
         <div class="hud-cluster hud-right">
+          <button id="sheet-button" class="icon-button" aria-label="Session sheet" title="Session sheet (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 14 6.5 7M12 14l3.5-8.2M12 14l7.5-2M12 14v.01"/></svg></button>
           <button id="shortcuts-button" class="icon-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (/)" aria-controls="shortcuts" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.75" y="6" width="18.5" height="12" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 13h.01M17 13h.01M9 14.5h6"/></svg></button>
           <button id="help-button" class="icon-button" aria-label="How to play" title="How to play (?)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.4 9.5a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.1.9-1.1 1.7M12 17h.01"/></svg></button>
           <button id="sound-button" class="icon-button" aria-label="Mute sound" title="Toggle sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-6 4H2v6h3l6 4V5Z"/><path class="waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="mute-x" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
@@ -110,7 +112,10 @@
           </section>
           <div class="menu-start">
             <button id="start-button" class="menu-play" disabled><span>Take guard</span><kbd>Space</kbd></button>
-            <button id="start-slow-button" class="menu-learn" disabled><span>Practise at half speed</span><em>First time?</em></button>
+            <div class="menu-seconds">
+              <button id="chase-button" class="menu-learn" disabled><span>Chase a target</span></button>
+              <button id="start-slow-button" class="menu-learn" disabled><span>Practise at half speed</span></button>
+            </div>
           </div>
           <footer class="menu-foot">
             <div class="menu-links"><button id="menu-help-button" class="menu-text-button"><span class="label">How to bat</span><span aria-hidden="true">?</span></button><button id="menu-shortcuts-button" class="menu-text-button" aria-controls="shortcuts" aria-expanded="false"><span class="label">Keyboard shortcuts</span><span aria-hidden="true">/</span></button></div>
@@ -132,6 +137,7 @@
           <span class="eyebrow">Take a breath</span>
           <h2>Paused</h2>
           <button id="resume-button" class="primary-button">Back to the crease <kbd>P</kbd></button>
+          <div class="pause-links"><button id="pause-sheet-button" class="text-button">Session sheet</button><button id="pause-chases-button" class="text-button">Chase a target</button><button id="leave-chase-button" class="text-button" hidden>Leave the chase</button></div>
         </div>
       </div>
 
@@ -259,6 +265,38 @@
     </div>
     <div class="dialog-foot"><button id="help-done" class="primary-button">Got it. Let’s bat.</button></div>
   </dialog>
-  <script type="module" src="./game.js?v=063c440cebbba0a8"></script>
+
+  <dialog id="chase-dialog" aria-labelledby="chase-dialog-title">
+    <div class="dialog-head">
+      <div><p class="eyebrow">Runs to get, wickets to keep</p><h2 id="chase-dialog-title">Chase a target</h2></div>
+      <button id="close-chases" class="icon-button" aria-label="Close the chases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p>A set field and a new bowler every over. Grounded is safe but slow; lofted clears the rope if you time it and finds a fielder if you don’t.</p>
+      <div id="chase-list" class="chase-list"></div>
+      <p class="help-note">One star for a win, two for a win in real time, three for doing that without losing a wicket or with an over to spare.</p>
+    </div>
+  </dialog>
+
+  <dialog id="sheet-dialog" class="sheet-dialog" aria-labelledby="sheet-title">
+    <div class="dialog-head">
+      <div><p id="sheet-eyebrow" class="eyebrow">Session sheet</p><h2 id="sheet-title">Your session</h2><p id="sheet-detail" class="sheet-detail"></p></div>
+      <button id="close-sheet" class="icon-button" aria-label="Close the sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <dl id="sheet-figures" class="sheet-figures"></dl>
+      <p id="sheet-advice" class="sheet-advice"></p>
+      <div id="sheet-charts" class="sheet-charts">
+        <figure><figcaption>Where they went<small id="wheel-note">Bowler at the top</small></figcaption><svg id="sheet-wheel" viewBox="0 0 200 200" role="group" aria-label="Wagon wheel: where each hit went"></svg></figure>
+        <figure><figcaption>Where they pitched<small>Your stumps at the foot</small></figcaption><svg id="sheet-map" viewBox="0 0 90 200" role="group" aria-label="Pitch map: where each ball bounced"></svg></figure>
+        <figure class="sheet-timing"><figcaption>Your timing<small>Each stroke against the ideal moment</small></figcaption><svg id="sheet-timing" viewBox="0 0 300 176" role="group" aria-label="Timing of each stroke, late to early"></svg></figure>
+      </div>
+      <p id="sheet-legend" class="sheet-legend"><span><i class="key dot"></i>No run</span><span><i class="key runs"></i>Runs</span><span><i class="key four"></i>Four or six</span><span><i class="key out"></i>Wicket</span></p>
+      <p id="sheet-readout" class="sheet-readout" aria-live="polite"></p>
+      <details id="sheet-balls" class="sheet-balls"><summary>Ball by ball</summary><table><thead><tr><th>Ball</th><th>km/h</th><th>Stroke</th><th>Timing</th><th>Result</th></tr></thead><tbody id="sheet-rows"></tbody></table></details>
+    </div>
+    <div class="dialog-foot sheet-foot"><button id="sheet-second" class="text-button">Chase a target</button><button id="sheet-first" class="primary-button">Back to the crease</button></div>
+  </dialog>
+  <script type="module" src="./game.js?v=a4d856b168ec6516"></script>
 </body>
 </html>

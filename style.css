@@ -218,7 +218,9 @@ body.paused .live-dot{background:var(--fg-3)}
 .modal-card h2{font:italic 400 54px/1 var(--font-serif);letter-spacing:-.01em;margin:0}
 .modal-card p{margin:0;color:var(--fg-2);line-height:1.55}
 .modal-card .primary-button{margin-top:8px}
-body:is(.setup-open,.shortcuts-open) #pause-overlay .modal-card,body:has(#help-dialog[open]) #pause-overlay .modal-card{visibility:hidden}
+body:is(.setup-open,.shortcuts-open) #pause-overlay .modal-card,body:has(dialog[open]) #pause-overlay .modal-card{visibility:hidden}
+.pause-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px}
+.pause-links [hidden]{display:none}
 
 /* ---------------------------------------------------------------- conditions drawer */
 .drawer-scrim{position:fixed;inset:0;z-index:calc(var(--z-drawer) - 1);background:#06100a8c;opacity:0;pointer-events:none;transition:opacity var(--d-base)}
@@ -305,6 +307,80 @@ body:has(#viewport[data-phase=intro]) dialog::backdrop{background:#263a3180}
 .help-grid span{font-size:14px;line-height:1.5;color:var(--fg-2)}
 .help-note{font-size:13px!important;color:var(--fg-3)!important;border-top:1px solid var(--line);padding-top:14px;margin:0 0 8px!important}
 .dialog-foot{display:flex;justify-content:flex-end;padding:14px 32px 24px;border-top:1px solid var(--line)}
+
+/* ---------------------------------------------------------------- run chases */
+.metric-need strong{color:var(--accent)}
+[data-chase=true] .metric:is(.scorebug-time,.metric-exit,:has(#stat-clean)){display:none}
+[data-chase=true] .metric-need{min-width:116px;border-left:0}
+.chip-chase{color:var(--paper);border-color:#eee8d966;font-variant-numeric:tabular-nums}
+.chip[hidden]{display:none}
+#chase-dialog[open]{grid-template-rows:auto 1fr}
+.chase-list{display:grid;gap:8px;margin:0 0 18px}
+.chase-row{display:grid;grid-template-columns:1fr auto;gap:3px 18px;align-items:baseline;padding:12px 16px;text-align:left;background:#ffffff08;border:1px solid var(--line);border-radius:var(--r-1);transition:background var(--d-fast),border-color var(--d-fast)}
+.chase-row:hover{background:#ffffff12;border-color:#eee8d966}
+.chase-name{font:400 21px/1.2 var(--font-serif)}
+.chase-target{font:600 22px/1 var(--font-display);text-align:right;font-variant-numeric:tabular-nums}
+.chase-note{font-size:13px;line-height:1.4;color:var(--fg-2)}
+.chase-stars{font-size:12px;color:var(--fg-2);text-align:right;white-space:nowrap}
+
+/* ---------------------------------------------------------------- session sheet */
+.sheet-dialog{--runs:#3987e5;--four:#c98500;--out:#e0457b;--dot:#9d9a8a;width:min(760px,calc(100% - 32px))}
+.sheet-detail{margin:6px 0 0;font-size:14px;color:var(--fg-2)}
+.sheet-figures{display:grid;grid-template-columns:repeat(5,1fr);margin:0 0 14px;border-block:1px solid var(--line)}
+.sheet-figures>div{padding:12px 4px 10px;text-align:center}
+.sheet-figures>div+div{border-left:1px solid var(--line)}
+.sheet-figures dd{margin:0;font:600 30px/1 var(--font-display)}
+.sheet-figures dt{margin-top:5px;font-size:11px;color:var(--fg-3)}
+.sheet-advice{padding-left:12px;border-left:2px solid var(--accent)}
+.sheet-charts{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:22px;align-items:start}
+.sheet-charts[hidden],.sheet-legend[hidden],.sheet-balls[hidden]{display:none}
+.sheet-charts figure{margin:0;min-width:0}
+.sheet-charts figcaption{margin-bottom:8px;font-size:13px;font-weight:600}
+.sheet-charts small{display:block;font-size:11px;font-weight:400;color:var(--fg-3)}
+.sheet-charts svg{display:block;overflow:visible}
+#sheet-wheel{width:200px;height:200px}
+#sheet-map{width:90px;height:200px}
+#sheet-timing{width:100%;height:auto}
+.sheet-charts text{font:500 9px var(--font-text);fill:var(--fg-3)}
+.sheet-charts .ground{fill:#ffffff08;stroke:#ffffff2e}
+.sheet-charts .strip{fill:#ffffff10}
+.sheet-charts :is(.crease,.axis,.stump){stroke:#ffffff40;stroke-width:1}
+.sheet-charts .stump{stroke:var(--fg-2);stroke-width:1.5}
+.sheet-charts .window{fill:#c9f26b1c}
+.ball{outline:none;cursor:default}
+.ball circle.hit{fill:transparent;stroke:none}
+.ball line.hit{stroke:transparent;stroke-width:9}
+.spoke{stroke-width:1.5;stroke-linecap:round;opacity:.75}
+.spoke.dot{stroke:var(--dot)}.spoke.runs{stroke:var(--runs)}.spoke.four{stroke:var(--four)}.spoke.out{stroke:var(--out)}
+.mark{stroke:var(--bg-1);stroke-width:1}
+.mark.dot{fill:none;stroke:var(--dot);stroke-width:1.5}
+.mark.runs{fill:var(--runs)}.mark.four{fill:var(--four)}
+.mark.out{fill:none;stroke:var(--out);stroke-width:2.2;stroke-linecap:round}
+.ball:is(:hover,:focus-visible) .mark{stroke:var(--fg);stroke-width:2}
+.ball:is(:hover,:focus-visible) .spoke{opacity:1;stroke-width:2.5}
+.sheet-legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:16px 0 0!important;font-size:12px!important;color:var(--fg-2)}
+.sheet-legend span{display:inline-flex;align-items:center;gap:7px}
+.key{width:9px;height:9px;border-radius:50%}
+.key.dot{border:1.5px solid var(--dot)}.key.runs{background:var(--runs)}.key.four{background:var(--four)}
+.key.out{border-radius:0;background:linear-gradient(45deg,transparent 41%,var(--out) 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,var(--out) 41% 59%,transparent 59%)}
+.sheet-readout{min-height:1.5em;margin:6px 0 4px!important;font-size:13px!important;color:var(--fg)!important}
+.sheet-balls{font-size:13px;color:var(--fg-2)}
+.sheet-balls summary{cursor:pointer;padding:6px 0}
+.sheet-balls table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.sheet-balls :is(th,td){padding:5px 8px 5px 0;text-align:left;border-bottom:1px solid var(--line)}
+.sheet-balls th{font-size:11px;font-weight:600;color:var(--fg-3)}
+.sheet-foot{align-items:center;gap:22px}
+@media(max-width:760px){
+  .sheet-charts{grid-template-columns:auto 1fr;gap:18px}
+  .sheet-timing{grid-column:1/-1}
+}
+@media(max-width:600px){
+  .sheet-figures dd{font-size:24px}
+  .sheet-figures dt{font-size:10px}
+  #sheet-wheel{width:min(200px,calc(100vw - 200px));height:auto}
+  .sheet-balls :is(th,td):nth-child(2){display:none}
+  .modal-card .primary-button{height:46px}
+}
 
 /* ---------------------------------------------------------------- motion */
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}

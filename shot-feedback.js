@@ -1,7 +1,7 @@
 // Feedback describes the stroke at contact / at the crease, never the current
 // mouse button after the ball has gone. Timing is relative to the stroke's middle.
 
-import { BALL, batBasis, clamp } from './physics.js?v=063c440cebbba0a8';
+import { BALL, batBasis, clamp } from './physics.js?v=a4d856b168ec6516';
 
 // Standard clicks and Flow pushes commit a full shot, including after release
 // and recovery. Manual mode retains its existing held/released leave convention.

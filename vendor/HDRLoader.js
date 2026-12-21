@@ -5,7 +5,7 @@ import {
 	HalfFloatType,
 	LinearFilter,
 	LinearSRGBColorSpace
-} from './three.module.js?v=063c440cebbba0a8';
+} from './three.module.js?v=a4d856b168ec6516';
 
 /**
  * A loader for the RGBE HDR texture format.

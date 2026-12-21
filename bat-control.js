@@ -1,4 +1,4 @@
-import { batBasis, clamp } from './physics.js?v=063c440cebbba0a8';
+import { batBasis, clamp } from './physics.js?v=a4d856b168ec6516';
 
 export const BAT_LIMITS = { x: 1.18, minY: 0.35, maxY: 1.65, travel: 0.52, speed: 20, angularSpeed: 28, rate: 9 };
 export const CONTACT_Z = -0.22;
@@ -9,7 +9,10 @@ export const COMMIT = 0.25;
 export const SWIPE_LENGTHS = { short: 0.7, standard: 1, long: 1.35 };
 // Standard input separates the player's decisions (aim, timing and intent)
 // from the physical motion. These times never depend on pointer speed or a ball.
-export const STANDARD_STROKE = Object.freeze({ contactTime: 0.10, aimLockTime: 0.065, duration: 0.32, activeFrom: 0.045, activeUntil: 0.22 });
+export const STANDARD_STROKE = Object.freeze({ contactTime: 0.10, aimLockTime: 0.065, duration: 0.32, activeFrom: 0.045, activeUntil: 0.22,
+  // The blade opens as it comes through (radians per second, from `arcFrom` before the ideal moment to `arcTo` after it):
+  // a stroke played early meets the ball on the up, a late one jams it down.
+  arc: 4, arcFrom: 0.05, arcTo: 0.08 });
 // Flow input needs no click. The pointer aims while it moves slowly; a decisive
 // push up the screen starts the same complete, repeatable stroke as a Standard
 // click. Speeds are screen units per real second (the shorter window side is
@@ -310,9 +313,11 @@ function standardPose(control, time) {
   const { target, hand, intent } = control;
   const load = smooth(time / 0.06), finish = smooth((time - 0.18) / 0.14);
   const contactLoft = intent === 'lofted' ? 0.32 : -0.08;
-  // The blade stays on its chosen line with a stable face through contact.
-  // Forward travel supplies real bat speed; no extra power or collision area is
-  // added in the physics engine. The late finish then lifts into the follow-through.
+  const swingLoft = contactLoft + clamp(time - STANDARD_STROKE.contactTime, -STANDARD_STROKE.arcFrom, STANDARD_STROKE.arcTo) * STANDARD_STROKE.arc;
+  // The blade stays on its chosen line through contact while its face opens at a steady rate,
+  // so an early stroke lifts the ball and a late one keeps it down. Forward travel supplies the
+  // bat speed; the physics adds the wrists (IMPACT.wrists) off the middle, and no extra collision
+  // area. The late finish then lifts into the follow-through.
   const z = time < 0.035 ? curve(0.06, 0.17, 0, 0, time / 0.035)
     : time <= 0.18 ? 0.17 - (time - 0.035) * 6 : mix(-0.70, -0.43, finish);
   return {
@@ -321,7 +326,7 @@ function standardPose(control, time) {
     z,
     // Flow can turn the face to steer the ball; `steer` is always zero in Standard.
     yaw: mix(-hand * 0.1, control.steer * FLOW.steerFace, load) + hand * 0.20 * finish,
-    loft: mix(-0.80, contactLoft, load) + (0.95 - contactLoft) * finish,
+    loft: mix(-0.80, swingLoft, load) + (0.95 - swingLoft) * finish,
     roll: mix(-hand * 0.30, -hand * 0.04, load) + hand * 0.50 * finish,
     weight: load * (target.y < 0.9 ? 1 : -0.45), turn: 0,
   };

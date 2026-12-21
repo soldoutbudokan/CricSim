@@ -1,6 +1,6 @@
 // Close-up equipment is built once, in metres, and drawn as one mesh per hand.
 // The handle is local +y; the blade's striking plane stays at z = -.012.
-import * as THREE from './vendor/three.module.js?v=063c440cebbba0a8';
+import * as THREE from './vendor/three.module.js?v=a4d856b168ec6516';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 const smooth = t => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };

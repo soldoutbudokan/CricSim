@@ -71,6 +71,12 @@ export function createDelivery(config, seed = Date.now(), release = null) {
     const z = clamp(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2), -2.5, 2.5);
     delivery.speed = Math.max(40, delivery.speed + z * spread);
   }
+  if (config.scatter > 0) {
+    // A bowler aiming at a spot rather than hitting it: metres of spread on the line, five times
+    // that on the length. Also drawn last, so every other part of a seed stays as it was.
+    const bell = () => clamp(Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-9))) * Math.cos(2 * Math.PI * rng()), -2, 2);
+    delivery.targetLine += bell() * config.scatter; delivery.length = clamp(delivery.length + bell() * config.scatter * 5, -8.5, -0.4);
+  }
   const vz = delivery.speed / 3.6;
   const vy = initialVertical(vz, delivery.length, config, delivery);
   // Preserve the selected release speed after accounting for the downward angle.
@@ -80,7 +86,7 @@ export function createDelivery(config, seed = Date.now(), release = null) {
   // beside the stumps over the wicket, on the far side of them around it.
   const releaseX = release?.x ?? (config.wicket === 'around' ? -0.45 : 0.55) * arm;
   const flightEstimate = -delivery.releaseZ / adjustedZ * 1.08;
-  const vx = (targetLine - releaseX) / flightEstimate;
+  const vx = (delivery.targetLine - releaseX) / flightEstimate;
   delivery.p = { x: releaseX, y: delivery.releaseY, z: delivery.releaseZ };
   delivery.v = { x: vx, y: adjustedY, z: adjustedZ };
   delivery.speed = Math.hypot(vx, adjustedY, adjustedZ) * 3.6;
@@ -95,6 +101,12 @@ export function batBasis(bat) {
     w: { x:w.x*cr+u.x*sr,y:w.y*cr+u.y*sr,z:w.z*cr+u.z*sr },
     u: { x:u.x*cr-w.x*sr,y:u.y*cr-w.y*sr,z:u.z*cr-w.z*sr } };
 }
+// How lively the bat is: the rebound off the very middle, how fast that falls
+// away as contact moves off it, the rebound off an edge, and how far (radians
+// per metre off the centre line) the blade twists on a ball that is not middled.
+// The animated blade travels with the hands; `wrists` is how much faster the
+// face of a swinging bat meets the ball, so a slow ball can still be hit hard.
+export const IMPACT = Object.freeze({ middle: 0.36, loss: 0.5, floor: -0.1, edge: 0.2, block: 0.1, twist: 3.2, wrists: 2.5 });
 const dot = (a, b) => a.x*b.x+a.y*b.y+a.z*b.z;
 const subtract = (a,b) => ({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 // Swept sphere against a moving, oriented finite bat face. No frame tunnelling.
@@ -154,16 +166,20 @@ export function stepDelivery(d, config, dt = DT, bat = null, oldBat = bat) {
     const contact = batContact(from,d.p,bat,oldBat);
     if (contact) {
       const incoming = Math.hypot(d.v.x,d.v.y,d.v.z);
-      const n = contact.normal;
+      // Off the centre line the blade twists in the hands: the ball leaves toward
+      // the side it struck, and the further out it struck the less of the bat is behind it.
+      const { w } = batBasis(bat), twist = bat.defending ? 0 : contact.x*IMPACT.twist, face = contact.normal;
+      const size = Math.hypot(1, twist), n = {};
+      for (const axis of ['x','y','z']) n[axis] = (face[axis]+w[axis]*twist)/size;
       const currentBasis=batBasis(bat),previousBasis=batBasis(oldBat);
       const batVelocity={};
       for(const axis of ['x','y','z']){
         const now=bat[axis]+currentBasis.w[axis]*contact.x+currentBasis.u[axis]*contact.y;
         const before=oldBat[axis]+previousBasis.w[axis]*contact.x+previousBasis.u[axis]*contact.y;
-        batVelocity[axis]=(now-before)/dt;
+        batVelocity[axis]=(now-before)/dt*(bat.defending||contact.edge?1:IMPACT.wrists);
       }
       const relV = subtract(d.v,batVelocity), vn = dot(relV,n);
-      const cor = bat.defending ? 0.13 : contact.edge ? 0.32 : 0.45+contact.quality*0.17;
+      const cor = bat.defending ? IMPACT.block : contact.edge ? IMPACT.edge : Math.max(IMPACT.floor, IMPACT.middle-(1-contact.quality)*IMPACT.loss);
       d.v.x -= (1+cor)*vn*n.x; d.v.y -= (1+cor)*vn*n.y; d.v.z -= (1+cor)*vn*n.z;
       if (contact.edge) d.v.x += (contact.x>0?1:-1)*incoming*0.30;
       d.p.x += n.x*0.065; d.p.y += n.y*0.065; d.p.z += n.z*0.065;
