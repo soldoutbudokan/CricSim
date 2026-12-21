@@ -239,4 +239,29 @@ for(const strike of [{x:0,y:-1.5,z:-16.7},{x:12,y:1.4,z:-28},{x:-1,y:9,z:-24}]){
   assert.ok(struck.stats.fielders.every(f=>!f.running),'the field is back in place');
 }
 passed('a struck ball in a set field is chased, called once it is dead and scored once');
+const planned=await boot();
+assert.equal(planned.get('difficulty').value,'practice','Practice is the default difficulty');
+assert.equal(planned.get('difficulty-description').textContent.startsWith('Bowls exactly what you set'),true);
+planned.get('start-button').click();planned.pump();
+const bowlOne=()=>{planned.get('next-button').click();for(let i=0;i<1500&&planned.window.cricsim.phase!=='result';i++)planned.pump();assert.equal(planned.window.cricsim.phase,'result');planned.pump(130);};
+bowlOne();assert.equal(planned.window.cricsim.plan,null,'Practice bowls no plan');assert.equal(planned.get('feedback-plan').hidden,true);assert.doesNotMatch(planned.get('feedback-label').textContent,/Stock|Bouncer|Yorker|Slower/);
+planned.setting('difficulty','international');assert.equal(JSON.parse(planned.store.get('cricsim-preferences')).difficulty,'international');
+const kinds=[];
+for(let ball=0;ball<7;ball++){
+  bowlOne();const plan=planned.window.cricsim.plan;
+  assert.ok(plan,'a planned ball under International');assert.equal(plan.over,Math.floor(ball/6));assert.equal(plan.index,ball%6,'a new difficulty starts a fresh over');
+  kinds.push(plan.kind);
+  assert.match(planned.get('feedback-label').textContent,/· (Stock ball|Bouncer|Yorker|Slower ball)/,'the card names the ball');
+  assert.equal(planned.get('feedback-plan').hidden,false);
+  assert.match(planned.get('feedback-plan').textContent,new RegExp(`^Over ${plan.over+1} · ball ${plan.index+1} of 6`));
+  assert.equal(planned.get('feedback-plan').textContent.includes('the plan: '+plan.plan),plan.index===5,'the plan is named on the last ball of the over');
+}
+assert.equal(kinds.slice(0,6).filter(kind=>kind!=='stock').length,3,'three variations in an International over');assert.equal(kinds[0],'stock');
+// The stand-in select has no options; give it the real ones from the page.
+planned.get('difficulty').options=[...html.match(/<select id="difficulty"[^>]*>(.*?)<\/select>/)[1].matchAll(/value="([^"]+)">([^<]+)/g)].map(([,value,text])=>({value,text}));
+planned.document.dispatch('keydown',{code:'KeyI',key:'i',shiftKey:false,ctrlKey:false,metaKey:false,altKey:false,repeat:false});
+assert.equal(planned.get('difficulty').value,'practice','I cycles the difficulty');
+bowlOne();assert.equal(planned.window.cricsim.plan,null);assert.equal(planned.get('feedback-plan').hidden,true);
+const reloaded=await boot();assert.equal(reloaded.get('difficulty').value,'practice');
+passed('Difficulty defaults to Practice, is saved, plans International overs, names each ball and the plan, and cycles with I');
 console.log(JSON.stringify({checks:results.length,renderedFrames:app.stats.renders,batSteps:app.stats.batSteps,deliverySteps:app.stats.physicsSteps,errors:0},null,2));

@@ -21,6 +21,7 @@ export const SHORTCUTS = [
   { id: 'speedSpread', group: 'The bowler', keys: ['KeyJ'], label: 'Pace variation' },
   { id: 'length', group: 'The bowler', keys: ['KeyL'], label: 'Length' },
   { id: 'line', group: 'The bowler', keys: ['KeyK'], label: 'Line' },
+  { id: 'difficulty', group: 'The bowler', keys: ['KeyI'], label: 'Difficulty' },
   { id: 'pitch', group: 'Surface & conditions', keys: ['KeyU'], label: 'Surface' },
   { id: 'weather', group: 'Surface & conditions', keys: ['KeyO'], label: 'Sky & light' },
   { id: 'windDown', group: 'Surface & conditions', keys: ['Minus'], label: 'Crosswind −5 km/h', repeat: true },
