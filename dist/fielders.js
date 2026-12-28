@@ -8,12 +8,12 @@ const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t
 
 export function createFielders({ model, material, count }) {
   const men = Array.from({ length: count }, (_, i) => {
-    const figure = createFigure(model, material), scale = .96 + ((i * 7) % 5) * .016; figure.mesh.castShadow = false; figure.group.scale.setScalar(scale); figure.group.name = `Fielder ${i + 1}`;
-    return { figure, low: 0, run: 0, seed: i * 1.7 };
+    const figure = createFigure(model, material), scale = .945 + ((i * 7) % 5) * .026; figure.group.scale.setScalar(scale); figure.group.name = `Fielder ${i + 1}`;
+    return { figure, low: 0, run: 0, seed: i * 1.7, habit: i % 3 };
   });
   function pose(man, f, clock, dt) {
     const { figure } = man, { body, head, pelvis, legs, arms } = figure, ease = 1 - Math.exp(-dt * 7);
-    man.run += ((f.running ? 1 : 0) - man.run) * ease; man.low += ((f.ready ? 1 : 0) - man.low) * ease * .7;
+    man.run += ((f.running ? 1 : 0) - man.run) * ease; man.low += ((f.ready ? 1 : f.near ? .62 : 0) - man.low) * ease * .7;
     const run = man.run, low = man.low * (1 - run), breath = Math.sin(clock * 1.4 + man.seed), cycle = f.stride / CYCLE + man.seed;
     figure.group.position.set(f.x, .03, f.z); figure.group.rotation.y = f.heading;
     const bounce = Math.cos(cycle * TAU * 2) * .035 * run, drop = .30 * low + .075 * run;
@@ -29,7 +29,7 @@ export function createFielders({ model, material, count }) {
     }
     for (const arm of arms) {
       const s = Math.sin(cycle * TAU + (arm.side > 0 ? Math.PI : 0)); const rest = 1 - run - low;
-      figure.setArm(arm, rest * (.06 + .02 * breath) + low * -.95 + run * (.15 - s * .85), rest * -.32 + low * -.75 + run * (-1.45 + s * .25), arm.side * (rest * .12 + low * .10 + run * .10), 0, 0);
+      figure.setArm(arm, rest * [.06 + .02 * breath, .52, -.30][man.habit] + low * -.95 + run * (.15 - s * .85), rest * [-.32, -1.75, -1.35][man.habit] + low * -.75 + run * (-1.45 + s * .25), arm.side * (rest * [.12, .62, .02][man.habit] + low * .10 + run * .10), arm.side * rest * [0, -1.1, .9][man.habit], 0);
     }
     figure.update();
   }

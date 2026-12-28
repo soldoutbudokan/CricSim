@@ -15,7 +15,7 @@ const SPECIES = {
 // Sun, sky and haze as the trees see them, in the same units as the sky panorama.
 const LIGHT = {
   clear: { sun: [3.5, 3.2, 2.65], sky: [.70, .82, .96], haze: [.50, .60, .67], reach: .0017, disc: 0, sky0: 1 },
-  overcast: { sun: [.55, .55, .53], sky: [1.55, 1.6, 1.62], haze: [.50, .52, .545], reach: .0042, disc: 0, sky0: 1 },
+  overcast: { sun: [.55, .55, .53], sky: [1.55, 1.6, 1.62], haze: [.66, .68, .70], reach: .0036, disc: 0, sky0: 1.5 },
   evening: { sun: [3.3, 1.75, .80], sky: [.42, .43, .56], haze: [.80, .60, .42], reach: .0036, disc: 1, sky0: .9 },
 };
 
@@ -33,7 +33,7 @@ export function createBackdrop(maps, { anisotropy, time }) {
     fragmentShader: `uniform sampler2D uSky;uniform vec3 uSun,uHaze;uniform float uGain,uDisc;varying vec3 vDir;
 void main(){vec3 d=normalize(vDir);float el=max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963;float u=atan(d.z,d.x)/6.2831853;
 vec3 c=texture2D(uSky,vec2(u,max(pow(el,.6),.004))).rgb*1.6*uGain;
-float m=max(dot(d,uSun),0.);c+=uDisc*(vec3(24.,14.,6.)*smoothstep(.99965,.99985,m)+vec3(1.5,.80,.34)*pow(m,900.)+vec3(.42,.22,.09)*pow(m,60.));
+float m=max(dot(d,uSun),0.);c+=uDisc*(vec3(46.,30.,14.)*smoothstep(.99978,.99992,m)+vec3(3.4,1.9,.8)*pow(m,2600.)+vec3(1.1,.62,.26)*pow(m,260.)+vec3(.34,.18,.07)*pow(m,34.));
 c=mix(c,uHaze,smoothstep(.0,-.02,d.y));gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -54,7 +54,7 @@ c=mix(c,uHaze,smoothstep(.0,-.02,d.y));gl_FragColor=vec4(c,1.);
   for (let i = 0; i < 80; i++) plant('shrub', (i + rng() * .7) / 80 * Math.PI * 2, 172 + rng() * 6, 1.9 + rng() * .8, { occ: .3, tone: .86, shade: false });
   for (let i = 0; i < 92; i++) plant(pick(['oak', 'ash', 'lime', 'maple', 'ash', 'oak', 'birch', 'spruce']), (i + rng() * 2.6) / 92 * Math.PI * 2, 88 + rng() * 34, .66 + rng() * rng() * .72, { occ: .4, tone: .86 + rng() * .22 });
   for (let i = 0; i < 120; i++) plant('shrub', (i + rng() * 2.4) / 120 * Math.PI * 2, 82 + rng() * 22, .5 + rng() * rng() * 1.1, { occ: .15, tone: .78 + rng() * .25 });
-  for (const [kind, deg, radius, scale] of [['oak', -41, 63, 1.06], ['birch', -30, 58, .92], ['ash', -19, 70, .98], ['maple', 8, 72, .86], ['lime', 17, 66, .95], ['oak', 47, 64, 1.0], ['birch', 56, 57, .95], ['poplar', 23.5, 82, .98], ['poplar', 25.6, 83, 1.06], ['poplar', 27.8, 82, .94], ['spruce', -52, 66, .92], ['ash', -63, 60, 1.05], ['lime', 68, 62, 1.0], ['maple', -78, 60, 1.0], ['oak', 82, 62, .98]])
+  for (const [kind, deg, radius, scale] of [['oak', -41, 63, 1.06], ['birch', -30, 58, .92], ['ash', -19, 70, .98], ['maple', 8, 72, .86], ['lime', 17, 66, .95], ['oak', 47, 64, 1.0], ['birch', 56, 57, .95], ['ash', 22.6, 84, .90], ['birch', 26.4, 78, .98], ['oak', 31.5, 88, .94], ['spruce', -52, 66, .92], ['ash', -63, 60, 1.05], ['lime', 68, 62, 1.0], ['maple', -78, 60, 1.0], ['oak', 82, 62, .98]])
     plant(kind, deg * Math.PI / 180, radius, scale);
   plants.sort((a, b) => b.order - a.order);
 
@@ -98,7 +98,7 @@ c=mix(uHaze,c,exp(-vLook.w*uReach));gl_FragColor=vec4(c,cover);
     const l = LIGHT[weather] || LIGHT.clear; sunDirection.value.copy(sun).normalize();
     skyUniforms.uSky.value = skies[weather] || clear; skyUniforms.uGain.value = l.sky0; skyUniforms.uDisc.value = l.disc;
     treeUniforms.uSunColour.value.setRGB(...l.sun); treeUniforms.uSkyColour.value.setRGB(...l.sky); haze.value.setRGB(...l.haze); treeUniforms.uReach.value = l.reach; treeUniforms.uWind.value = wind;
-    pool.material.uniforms.uDark.value = weather === 'overcast' ? .42 : .66;
+    pool.material.uniforms.uDark.value = weather === 'overcast' ? .5 : .8;
     const dx = -sunDirection.value.x / Math.max(.35, sunDirection.value.y), dz = -sunDirection.value.z / Math.max(.35, sunDirection.value.y);
     shadows.forEach((p, i) => pool.setMatrixAt(i, m.compose(v.set(p.x + dx * p.r * .5, .05, p.z + dz * p.r * .5), q, s3.set(p.r * 1.25, 1, p.r * 1.25))));
     pool.instanceMatrix.needsUpdate = true;

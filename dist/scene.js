@@ -172,7 +172,8 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     x.fillStyle = '#17392c'; x.beginPath(); x.moveTo(-170, -56); x.lineTo(150, -56); x.lineTo(196, 0); x.lineTo(150, 56); x.lineTo(-170, 56); x.closePath(); x.fill();
     x.fillStyle = '#c9f26b'; x.fillRect(-170, -56, 320, 7); x.fillRect(-170, 49, 320, 7); x.fillStyle = '#efe8d2'; x.font = 'italic 800 74px sans-serif'; x.textAlign = 'center'; x.fillText('CRICSIM', -8, 26); x.restore();
     x.save(); x.translate(384, 800); x.rotate(Math.PI / 2); x.fillStyle = 'rgba(23,57,44,.88)'; x.beginPath(); x.moveTo(-74, -30); x.lineTo(74, -30); x.lineTo(94, 0); x.lineTo(74, 30); x.lineTo(-74, 30); x.closePath(); x.fill(); x.fillStyle = '#efe8d2'; x.font = '700 30px sans-serif'; x.fillText('GRADE 1', 0, 11); x.restore();
-    for (let i = 0; i < 150; i++) { x.fillStyle = `rgba(214,186,136,${.25 + rng() * .4})`; x.fillRect(262 + rng() * 244, 150 + rng() * 740, .5 + rng() * 1.5, 1 + rng() * 9); }
+    bx.fillStyle = '#868686'; bx.fillRect(326, 158, 116, 370); bx.fillRect(352, 724, 64, 172); // the labels lie flat over the grain
+    for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(214,186,136,${.10 + rng() * .22})`; x.beginPath(); x.ellipse((rng() < .5 ? 330 : 438) + (rng() - .5) * 8, 170 + rng() * 350, 1 + rng() * 3, 2 + rng() * 7, rng(), 0, TAU); x.fill(); }
     x.fillStyle = '#efe8d2'; x.font = '600 12px sans-serif'; x.fillText('ENGLISH WILLOW', 128, sy1 - 22); x.fillText('GRADE 1', 128, sy1 - 8);
     return { map: texOf(c, { srgb: true, clampEdge: true, aniso: 16 }), bump: texOf(b, { clampEdge: true }) };
   }
@@ -271,12 +272,12 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   const addNet = (geo, x, y, z, ry, rx = 0) => { const m = new THREE.Mesh(geo, netMat); m.name = 'Net panel'; m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); netMeshes.push(m); return m; };
   const sideGeo = netPanel(28, 5.8, 56, 12, (u, v) => {
     const span = Math.sin(Math.PI * bayFrac(u, 28, 7));
-    return [0, -.09 * span * v, .065 * span * Math.sin(Math.PI * v)];
+    return [.02 * Math.sin(u * 61) * Math.sin(Math.PI * v), -.15 * span * v, (.10 * span + .03 * Math.sin(u * 37 + 1)) * Math.sin(Math.PI * v)];
   }, (u, v) => Math.sin(Math.PI * bayFrac(u, 28, 7)) * Math.sin(Math.PI * v));
   for (const x of [-9.6, -3.1, 3.1, 9.6]) addNet(sideGeo, x, 2.9, -10, Math.PI / 2);
   const endGeo = netPanel(19.2, 5.8, 20, 6, (u, v) => { const xx = (u - .5) * 19.2; const f = xx < -3.1 ? (xx + 9.6) / 6.5 : xx < 3.1 ? (xx + 3.1) / 6.2 : (xx - 3.1) / 6.5; return [0, -0.07 * Math.sin(Math.PI * f) * v, 0]; });
   addNet(endGeo, 0, 2.9, 3.6, 0);
-  const roofGeo = netPanel(19.2, 28, 20, 28, (u, v) => { const xx = (u - .5) * 19.2; const f = xx < -3.1 ? (xx + 9.6) / 6.5 : xx < 3.1 ? (xx + 3.1) / 6.2 : (xx - 3.1) / 6.5; return [0, 0, 0.14 * Math.sin(Math.PI * f) * Math.sin(Math.PI * bayFrac(v, 28, 7))]; }, (u, v) => .5 * Math.sin(Math.PI * bayFrac(v, 28, 7)));
+  const roofGeo = netPanel(19.2, 28, 20, 28, (u, v) => { const xx = (u - .5) * 19.2; const f = xx < -3.1 ? (xx + 9.6) / 6.5 : xx < 3.1 ? (xx + 3.1) / 6.2 : (xx - 3.1) / 6.5; return [0, 0, 0.24 * Math.sin(Math.PI * f) * Math.sin(Math.PI * bayFrac(v, 28, 7))]; }, (u, v) => .5 * Math.sin(Math.PI * bayFrac(v, 28, 7)));
   const roofNet = addNet(roofGeo, 0, 5.8, -10, 0, Math.PI / 2); void roofNet;
   // Windbreak fabric hangs between tied supports. The hems follow the same
   // authored sag as the sheet, so there are no floating edges or rigid rectangles.
@@ -321,7 +322,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   }
   scene.add(posts);
   // Round rails share the post construction and meet inside the clamp collars.
-  const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(.033, .033, 1, 12).rotateZ(Math.PI / 2), steelMat, 31); bars.castShadow = true; n = 0;
+  const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(.033, .033, 1, 12).rotateZ(Math.PI / 2), steelMat, 31); n = 0;
   for (const x of [-9.6, -3.1, 3.1, 9.6]) for (let z = -24; z < 4; z += 7) { dummy.position.set(x, 5.82, z + 3.5); dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.set(7, 1, 1); dummy.updateMatrix(); bars.setMatrixAt(n++, dummy.matrix); }
   for (let z = -24; z <= 4; z += 7) for (const [x0, x1] of [[-9.6, -3.1], [-3.1, 3.1], [3.1, 9.6]]) { dummy.position.set((x0 + x1) / 2, 5.82, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(x1 - x0, 1, 1); dummy.updateMatrix(); bars.setMatrixAt(n++, dummy.matrix); }
   scene.add(bars);
@@ -331,9 +332,9 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // ---------------------------------------------------------------- grass tufts
   // Each clump is nine modelled blades, bent and tapering, lit as one soft mass.
   const tuftGeo = (() => {
-    const pos = [], nor = [], uv = [], col = [], index = [], low = new THREE.Color('#2c3f14'), high = new THREE.Color('#7d9440'), straw = new THREE.Color('#a99c5c'), tone = new THREE.Color();
+    const pos = [], nor = [], uv = [], col = [], index = [], low = new THREE.Color('#4d6b22'), high = new THREE.Color('#86a048'), straw = new THREE.Color('#a99c5c'), tone = new THREE.Color();
     for (let i = 0; i < 9; i++) {
-      const a = i * 2.4 + rng() * .8, r = .012 + rng() * .05, h = .09 + rng() * .15, lean = h * (.25 + rng() * .75), w = .0028 + rng() * .0022, face = a + (rng() - .5) * 1.6, dry = rng() < .2, base = pos.length / 3;
+      const a = i * 2.4 + rng() * .8, r = .012 + rng() * .05, h = .05 + rng() * .11, lean = h * (.25 + rng() * .75), w = .0036 + rng() * .0028, face = a + (rng() - .5) * 1.6, dry = rng() < .1, base = pos.length / 3;
       for (let k = 0; k < 4; k++) { const t = k / 3, bend = lean * t * t, half = w * (1 - t * .92), cx = Math.cos(a) * (r + bend), cz = Math.sin(a) * (r + bend), y = h * (t - .18 * t * t);
         tone.copy(low).lerp(dry ? straw : high, Math.min(1, t * 1.25));
         for (const side of k === 3 ? [0] : [-1, 1]) { pos.push(cx - Math.sin(face) * half * side, y, cz + Math.cos(face) * half * side); nor.push(Math.cos(a) * .35, .94, Math.sin(a) * .35); uv.push((side + 1) / 2, t); col.push(tone.r, tone.g, tone.b); } }
@@ -347,10 +348,10 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += (0.012 + uWind * 0.5) * uv.y * uv.y * sin(uTime * 1.7 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.35);');
   };
   // Long grass only where the mower cannot reach: tight to both faces of every skirt, then sparse rough outside the nets.
-  const TUFTS = 1900, tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS); tufts.receiveShadow = true;
+  const TUFTS = 2300, tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS); tufts.receiveShadow = true;
   const tuftTip = new THREE.Color('#ffffff'); n = 0;
   const tuft = (x, z, s) => { if (n >= TUFTS) return; dummy.position.set(x, 0, z); dummy.rotation.set(0, rng() * TAU, 0); dummy.scale.set(s, s * (.75 + rng() * .5), s); dummy.updateMatrix(); tufts.setMatrixAt(n, dummy.matrix); tufts.setColorAt(n, _c1.set('#dfe6c8').lerp(tuftTip, rng())); n++; };
-  for (const nx of [-9.6, -3.1, 3.1, 9.6]) for (const face of [-1, 1]) for (let z = -23.9; z < 3.5; z += .1 + rng() * .22) tuft(nx + face * (.04 + rng() * rng() * .3), z, .45 + rng() * .45);
+  for (const nx of [-9.6, -3.1, 3.1, 9.6]) for (const face of [-1, 1]) for (let z = -23.9; z < 3.5; z += .075 + rng() * .16) tuft(nx + face * (.04 + rng() * rng() * .3), z, .45 + rng() * .45);
   for (const nz of [3.6]) for (const face of [-1, 1]) { if (face < 0) continue; for (let x = -9.5; x < 9.5; x += .12 + rng() * .25) tuft(x, nz + face * (.05 + rng() * rng() * .3), .45 + rng() * .4); }
   while (n < TUFTS) { const cx = (rng() - .5) * 70, cz = -44 + rng() * 60; if (Math.abs(cx) < 10.2 && cz > -24.6 && cz < 4.2) continue; for (let j = 0; j < 5; j++) tuft(cx + (rng() - .5) * .8, cz + (rng() - .5) * .8, .4 + rng() * .5); }
   // Interleave all lanes before applying density, so lower settings thin grass
@@ -451,9 +452,9 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   const strapLoop = w => { const points = []; for (let j = 0; j <= 28; j++) { const a = j / 28 * TAU, c = Math.cos(a), k = Math.sin(a); points.push(new THREE.Vector3(0, .155 + .151 * Math.sign(k) * Math.pow(Math.abs(k), .52), .161 * Math.sign(c) * Math.pow(Math.abs(c), .52))); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 40, .006, 5, true).scale(w / .012, 1, 1); };
   const strapGeo = strapLoop(.036), handleGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.13, .29, .05], [-.11, .335, .07], [0, .36, .085], [.11, .335, .07], [.13, .29, .05]].map(p => new THREE.Vector3(...p))), 18, .009, 6);
   const bag = (x, z, ry, colour = '#22352c') => {
-    const at = m => mat4(x, .028, z, 0, ry, 0).multiply(m), id = mat4();
+    const at = m => mat4(x, .006, z, 0, ry, 0).multiply(m), id = mat4();
     kit.push({ g: bagShell, m: at(id), c: colour }, { g: strapGeo, m: at(mat4(-.2)), c: '#12181a' }, { g: strapGeo, m: at(mat4(.2)), c: '#12181a' }, { g: handleGeo, m: at(id), c: '#12181a' }, { g: handleGeo, m: at(mat4(0, 0, 0, 0, Math.PI, 0)), c: '#12181a' });
-    kit.push({ g: new THREE.BoxGeometry(.72, .004, .012), m: at(mat4(0, .3015, 0)), c: '#8b8f8c' }, { g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, .1615)), c: '#c9c4b0' }, { g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, -.1615)), c: '#c9c4b0' });
+    kit.push({ g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, .1615)), c: '#c9c4b0' }, { g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, -.1615)), c: '#c9c4b0' });
   };
   bag(-2.35, -22.7, .35); bag(8.7, -22.6, -.2, '#2a2f3d'); bag(-8.7, -8.2, 1.4);
   kit.push({ g: lathe([[0, 0], [.034, 0], [.037, .01], [.037, .10], [.032, .12], [.037, .14], [.037, .19], [.028, .205], [0, .205]], 20), m: mat4(-1.75, .03, -22.4), c: '#35648f' }, { g: lathe([[0, .2], [.026, .2], [.026, .225], [.010, .235], [.009, .25], [0, .25]], 16), m: mat4(-1.75, .03, -22.4), c: '#dfe2de' });
@@ -581,11 +582,11 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // Cheap grounding survives Eco mode, which has no shadow-map pass.
   const bowlerContact = new THREE.Mesh(new THREE.PlaneGeometry(.9, .65), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: .24, depthWrite: false }));
   bowlerContact.rotation.x = -Math.PI / 2; scene.add(bowlerContact);
-  const TRAIL = 45, trailPos = new Float32Array(TRAIL * 2 * 3), trailFade = new Float32Array(TRAIL * 2), trailIndex = [];
+  const TRAIL = 16, trailPos = new Float32Array(TRAIL * 2 * 3), trailFade = new Float32Array(TRAIL * 2), trailIndex = [];
   for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; trailIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < TRAIL; i++) { const f = i / (TRAIL - 1); trailFade[i * 2] = f; trailFade[i * 2 + 1] = f; }
   const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); trailGeo.setAttribute('aFade', new THREE.BufferAttribute(trailFade, 1)); trailGeo.setIndex(trailIndex); trailGeo.setDrawRange(0, 0);
-  const trailMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color('#fff2c6') } }, vertexShader: 'attribute float aFade;varying float vFade;void main(){vFade=aFade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform vec3 uColor;varying float vFade;void main(){gl_FragColor=vec4(uColor*vFade*0.75,vFade*0.75);}', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const trailMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color('#fff2c6') } }, vertexShader: 'attribute float aFade;varying float vFade;void main(){vFade=aFade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform vec3 uColor;varying float vFade;void main(){gl_FragColor=vec4(uColor*vFade*vFade*0.34,1.0);}', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const trail = new THREE.Mesh(trailGeo, trailMat); trail.frustumCulled = false; scene.add(trail); trail.visible = false;
   // Bounce guide: a lime ring (the UI accent) with a faint dark outline, so it reads on every pitch tint.
   const bounceTex = radialTexture(128, [[0, 'rgba(201,242,107,0)'], [.6, 'rgba(201,242,107,0)'], [.74, 'rgba(201,242,107,0.95)'], [.86, 'rgba(20,40,20,0.35)'], [1, 'rgba(20,40,20,0)']]);
@@ -615,7 +616,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
       for (let i = 0; i < count; i++) {
         const p = d.path[start + i], q = d.path[start + Math.min(count - 1, i + 1)], r = d.path[start + Math.max(0, i - 1)];
         dir.set(q.x - r.x, q.y - r.y, q.z - r.z); if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1); side.crossVectors(dir, camDir).normalize();
-        const w = lerp(.006, .03, i / (count - 1)) * .5, o = (TRAIL - count + i) * 6, f = i / (count - 1); trailFade[(TRAIL - count + i) * 2] = f; trailFade[(TRAIL - count + i) * 2 + 1] = f;
+        const w = lerp(.004, .034, i / (count - 1)) * .5, o = (TRAIL - count + i) * 6, f = i / (count - 1); trailFade[(TRAIL - count + i) * 2] = f; trailFade[(TRAIL - count + i) * 2 + 1] = f;
         trailPos[o] = p.x + side.x * w; trailPos[o + 1] = p.y + side.y * w; trailPos[o + 2] = p.z + side.z * w; trailPos[o + 3] = p.x - side.x * w; trailPos[o + 4] = p.y - side.y * w; trailPos[o + 5] = p.z - side.z * w;
       }
       trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.aFade.needsUpdate = true; trailGeo.setDrawRange((TRAIL - count) * 6, (count - 1) * 6);
@@ -858,8 +859,8 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // Each shadow is a soft ellipse laid away from the sun and longer the lower it stands.
   function updateFielders(list, ready = false) {
     if (!rope.visible || !list) return;
-    const flat = Math.hypot(sun.position.x, sun.position.z), length = Math.min(2.4, 1.1 * flat / sun.position.y), ax = -sun.position.x / flat, az = -sun.position.z / flat; shadeTurn.setFromAxisAngle(UP, Math.atan2(ax, az));
-    for (let i = 0; i < FIELDERS; i++) { const f = list[i]; f.ready = ready; fielderShadows.setMatrixAt(i, fielderShade.compose(_v[0].set(f.x + ax * length * .42, .036, f.z + az * length * .42), shadeTurn, _v[1].set(.75, 1, .7 + length * .85))); }
+    const sx = sun.position.x - sun.target.position.x, sz = sun.position.z - sun.target.position.z, flat = Math.hypot(sx, sz), length = quality.shadows ? 0 : Math.min(2.4, 1.1 * flat / sun.position.y), ax = -sx / flat, az = -sz / flat; shadeTurn.setFromAxisAngle(UP, Math.atan2(ax, az));
+    for (let i = 0; i < FIELDERS; i++) { const f = list[i]; f.ready = ready; f.near = Math.hypot(f.x, f.z) < 16; fielderShadows.setMatrixAt(i, fielderShade.compose(_v[0].set(f.x + ax * length * .42, .036, f.z + az * length * .42), shadeTurn, _v[1].set(.75, 1, .7 + length * .85))); }
     fielders.update(list, clock, frameDt); fielderShadows.instanceMatrix.needsUpdate = true;
   }
   setField(false);
@@ -870,15 +871,20 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     setHand(c.hand);
     windUniform.value = Math.min(.06, Math.abs(c.wind) * .0025);
     renderer.toneMappingExposure = over ? .8 : evening ? .93 : .88;
-    if (evening) { sun.color.set('#ffb878'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a08ea0'); ambient.groundColor.set('#55483a'); ambient.intensity = .6; scene.environmentIntensity = .5; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
+    if (evening) { sun.color.set('#ffb878'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a59cb4'); ambient.groundColor.set('#6a5748'); ambient.intensity = 1.0; scene.environmentIntensity = .5; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
     else if (over) { sun.color.set('#e8ecec'); sun.intensity = .55; sun.position.set(-14, 30, -10); ambient.color.set('#cfd3d0'); ambient.groundColor.set('#59614c'); ambient.intensity = .95; scene.environmentIntensity = .95; scene.fog.color.set('#c5cbc6'); scene.fog.near = 40; scene.fog.far = 300; }
-    else { sun.color.set('#fff4de'); sun.intensity = 4.2; sun.position.set(-22, 30, 12); ambient.color.set('#d7e6f5'); ambient.groundColor.set('#4f5d36'); ambient.intensity = .9; scene.environmentIntensity = .7; scene.fog.color.set('#b9c7b4'); scene.fog.near = 60; scene.fog.far = 420; }
-    const cam = sun.shadow.camera; cam.left = evening ? -17 : -18; cam.right = evening ? 16 : 18; cam.top = evening ? 9 : 16; cam.bottom = evening ? -3 : -14; cam.near = 5; cam.far = evening ? 90 : 100; cam.updateProjectionMatrix();
+    else { sun.color.set('#fff4de'); sun.intensity = 4.7; sun.position.set(-22, 30, 12); ambient.color.set('#d3e4f8'); ambient.groundColor.set('#66744a'); ambient.intensity = 1.5; scene.environmentIntensity = .9; scene.fog.color.set('#b9c7b4'); scene.fog.near = 60; scene.fog.far = 420; }
+    // A set field needs shadows as far as the rope; in the nets the map is spent on the lanes.
+    const wide = c.field === 'set', reach = BOUNDARY.radius + 3, skySun = sun.position.clone(); sun.target.position.set(wide ? BOUNDARY.x : 0, 0, wide ? BOUNDARY.z : -10);
+    if (wide) { sun.position.z += 10; sun.position.multiplyScalar(2).add(sun.target.position); }
+    const cam = sun.shadow.camera; cam.left = evening ? -17 : -18; cam.right = evening ? 16 : 18; cam.top = evening ? 9 : 16; cam.bottom = evening ? -3 : -14; cam.near = 5; cam.far = evening ? 90 : 100; if (wide) { cam.left = -reach; cam.right = reach; cam.top = evening ? 14 : reach; cam.bottom = evening ? -9 : -reach; cam.far = 190; } cam.updateProjectionMatrix();
     scene.environment = over ? overcastLight : evening ? eveningLight : daylight;
-    const worldAz = Math.atan2(sun.position.z, sun.position.x) * 180 / Math.PI, theta = THREE.MathUtils.degToRad(worldAz - HDR_SUN_AZIMUTH[c.weather]);
+    const toSun = _v[0].subVectors(sun.position, sun.target.position).normalize(), worldAz = Math.atan2(toSun.z, toSun.x) * 180 / Math.PI, theta = THREE.MathUtils.degToRad(worldAz - HDR_SUN_AZIMUTH[c.weather]);
     scene.environmentRotation.set(0, theta, 0);
-    lampMat.emissiveIntensity = evening ? 3 : 0; for (const g of glows) g.material.opacity = evening ? .9 : 0; for (const s of spots) s.intensity = evening ? 4.2 : 0;
-    backdrop.setWeather(c.weather, sun.position, windUniform.value);
+    lampMat.emissiveIntensity = evening ? 3 : 0; for (const g of glows) g.material.opacity = evening ? .9 : 0; for (const s of spots) s.intensity = evening ? 1.7 : 0;
+    backdrop.setWeather(c.weather, skySun, windUniform.value);
+    const k = wide ? SURROUNDS.scale : 1, ox = SURROUNDS.x * (1 - k), oz = SURROUNDS.z * (1 - k), place = ([x, z, hx, hz, h]) => [ox + x * k, oz + z * k, hx * k, hz * k, h * k];
+    ground.setShade([[24, -36, 9.7, 4.6, 4.2], [-21, -35, 3.2, 2.2, 3.5], [0, -39.6, 4.55, .10, 5.6], [-17.4, -33.6, .5, .3, .7]].map(place), toSun, over ? .10 : evening ? .55 : .62);
     const start = runupPosition(c, 0); markerDisc.position.set(start.x, .006, start.z - .2);
     ground.setSurface(c.pitch, c.field === 'set' ? 0 : 1);
     setField(c.field === 'set');

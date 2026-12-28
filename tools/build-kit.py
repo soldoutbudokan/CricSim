@@ -36,7 +36,7 @@ def glove(P):
         hand=U(hand,cap(P,wrist+V(0,y*.45,0),base,.0145,.0135),.012); hand=smin(hand,cap(P,base,k[0],.0130,.0112),.010)
         for a,b,r in zip(k[:-1],k[1:],(.0112,.0106,.0100,.0092)): hand=smin(hand,cap(P,a,b,r),.004)
         # split rolls down the back of each finger
-        for j,(th,r,half) in enumerate(((108,.0520,.0150),(151,.0482,.0140),(196,.0452,.0132),(239,.0425,.0122))):
+        for j,(th,r,half) in enumerate(((108,.0520,.0152),(151+3*((f%2)*2-1),.0482,.0138+.0016*(f%2)),(196,.0452,.0136-.0014*(f%2)),(239,.0425,.0122))):
             add(rbox(P,pol(th+L,r,y*(1.03-.02*j)),frame(th+L),(half,.0112,.0098-.0006*j),.0074),PAD)
         # two longer bars over the back of the hand, following it to the cuff
         for j,(c,h) in enumerate(((V(.0610,y*.97,.0190),.0165),(V(.0612,y*.86,.0540),.0165))):
@@ -44,17 +44,17 @@ def glove(P):
     # heel of the palm fills in against the handle
     hand=smin(hand,cap(P,V(.026,.026,.038),V(.024,-.030,.040),.0190,.0180),.014)
     # thumb: crosses the near side of the handle
-    t=[V(.034,.014,.064),V(.012,.032,.045),V(-.014,.042,.0305),V(-.0290,.046,.010)]
+    t=[V(.034,.014,.064),V(.012,.032,.045),V(-.012,.038,.0290),V(-.0295,.034,.004)]
     for a,b,r in zip(t[:-1],t[1:],(.0165,.0128,.0112)): hand=smin(hand,cap(P,a,b,r),.007)
     for a,b,w,o_ in ((t[0]*.45+t[1]*.55,t[1]*.62+t[2]*.38,.0135,.0135),(t[1]*.40+t[2]*.60,t[2]*.42+t[3]*.58,.0132,.0122),(t[2]*.38+t[3]*.62,t[3]+V(-.004,.001,-.012),.0122,.0112)):
         d=b-a; l=np.linalg.norm(d); d/=l; mid=(a+b)/2; out=V(mid[0],0,mid[2]); out/=np.linalg.norm(out); out=out*.72+V(0,.70,0); out-=d*(out@d); out/=np.linalg.norm(out)
         add(rbox(P,mid+out*o_,np.array([d,np.cross(out,d),out]),(l/2+.0035,w,.0088),.0072),PAD)
     # cuff: an oval gauntlet, flared, with a rolled hem and a closing strap
     ax=V(.05,-.02,1.); ax/=np.linalg.norm(ax); c0=V(.037,-.001,.082); q=P-c0; s=q@ax; e=np.cross(V(0,1,0),ax); e/=np.linalg.norm(e); u=np.cross(ax,e); ex=q@e; uy=q@u
-    fl=.0300+.10*np.clip(s,0,.07)**1.0; ang=np.arctan2(uy*1.0,ex); rr=np.sqrt((ex*1.10)**2+(uy*.90)**2)
+    fl=.0300+.035*np.clip(s,0,.07); ang=np.arctan2(uy*1.0,ex); rr=np.sqrt((ex*1.10)**2+(uy*.90)**2)
     wr=.0009*np.sin(ang*9+s*60)+.0012*(noise(P,55,3)-.5)*2
     shell=np.maximum(np.abs(rr-fl-wr)-.0032,np.maximum(-s-.004,s-.066)); add(shell,LEATHER)
-    hem=np.sqrt((rr-fl)**2+(s-.066)**2)-.0046; add(hem,TRIM)
+    hem=np.maximum(np.abs(rr-fl)-.0042,np.abs(s-.0615)-.0060)-.0006; add(hem,TRIM)
     strap=np.maximum(np.abs(rr-fl-.0042)-.0016,np.abs(s-.036)-.0125)-.0008; add(strap,BAND)
     tab=rbox(P,c0+ax*.036+e*.0375+u*.004,np.array([ax,u,e]),(.0135,.0165,.0030),.0024); add(tab,TRIM)
     inner=np.maximum(rr-fl+.004,np.maximum(-s+.004,s-.058)); add(np.where(s>.0,np.maximum(rr-fl+.0035,np.abs(s-.012)-.010),1.),LINING)
@@ -71,7 +71,7 @@ def glove(P):
 def forearm(P):
     """y=0 at the wrist, y=.285 at the elbow; +x is the thumb side, +z the back of the arm."""
     y=P[...,1]; t=np.clip(y/.285,-.2,1.3)
-    rx=np.interp(t,[-.2,0,.12,.35,.62,.82,1,1.15],[.0275,.0280,.0290,.0365,.0440,.0455,.0410,.034]); rz=np.interp(t,[-.2,0,.12,.35,.62,.82,1,1.15],[.0215,.0215,.0235,.0315,.0385,.0395,.0390,.034])
+    rx=np.interp(t,[-.2,0,.12,.35,.62,.82,1,1.15],[.0265,.0268,.0275,.0360,.0445,.0460,.0410,.034]); rz=np.interp(t,[-.2,0,.12,.35,.62,.82,1,1.15],[.0215,.0215,.0235,.0315,.0385,.0395,.0390,.034])
     cx=np.interp(t,[0,.5,.8,1],[0,.003,.005,0]); x=P[...,0]-cx; z=P[...,2]
     d=(np.sqrt((x/rx)**2+(z/rz)**2)-1)*np.minimum(rx,rz)*.93
     d=smin(d,cap(P,V(.020,.262,-.006),V(.012,.105,-.012),.0290,.0185),.018)   # brachioradialis
@@ -89,13 +89,15 @@ def forearm(P):
 def upper(P):
     """y=0 at the elbow, y=.40 at the shoulder. Bare to .09, then a loose playing sleeve."""
     y=P[...,1]; t=np.clip(y/.40,-.2,1.); rx=np.interp(t,[-.15,0,.3,.6,1],[.037,.0405,.0455,.0520,.058]); rz=np.interp(t,[-.15,0,.3,.6,1],[.035,.0385,.0460,.0540,.060])
-    d=(np.sqrt((P[...,0]/rx)**2+(P[...,2]/rz)**2)-1)*np.minimum(rx,rz)*.93; d=np.maximum(d,-(y+.045)); d=np.maximum(d,y-.125)
+    d=(np.sqrt((P[...,0]/rx)**2+(P[...,2]/rz)**2)-1)*np.minimum(rx,rz)*.93; d=np.maximum(d,-(y+.045)); d=np.maximum(d,y-.02)
     d=np.maximum(d,.0-(np.linalg.norm(P-V(0,.34,0),axis=-1)*-1+.385)) if 0 else d
-    a=np.arctan2(P[...,2],P[...,0]); sx=rx+.013-.006*t; sz=rz+.013-.004*t
-    fold=.0042*np.sin(a*2+y*62+3*noise(P,16,4))*np.exp(-((y-.17)/.09)**2)+.0050*(noise(P,26,7)-.5)*2+.0030*np.sin(a*5+1.3+y*14)*np.exp(-((y-.09)/.05)**2)
+    a=np.arctan2(P[...,2],P[...,0]); sx=np.interp(y,[-.06,0,.1,.3],[.0535,.0545,.0580,.0640]); sz=np.interp(y,[-.06,0,.1,.3],[.0500,.0525,.0575,.0660])
+    ridge=lambda q:.5-.5*np.cos(2*np.pi*q)
+    spiral=y*13+a*.55+1.1*noise(P,14,4); cross_=y*9-a*.8+1.3*noise(P,11,6)
+    fold=.0075*(ridge(spiral)**1.7-.40)*np.exp(-((y-.06)/.085)**2)*(.6+.4*np.sin(a+1.1))+.0060*(ridge(cross_)**1.6-.40)*np.exp(-((y-.22)/.14)**2)+.0014*(noise(P,26,7)-.5)*2+.0030*np.sin(a*3+.7)*np.exp(-((y+.04)/.03)**2)
     r=np.sqrt((P[...,0]/sx)**2+(P[...,2]/sz)**2); s=(r-1)*np.minimum(sx,sz)*.9-fold
-    hem=.092+.006*np.sin(a+.6); sl=np.maximum(s,np.maximum(hem-y,y-.78))
-    hemr=np.sqrt(s**2+(y-hem-.004)**2*.35)-.0027
+    hem=-.040+.004*np.sin(a+.6); sl=np.maximum(s,np.maximum(hem-y,y-.78))
+    hemr=np.maximum(np.abs(s-.0004)-.0016,np.abs(y-hem-.010)-.010)-.0004
     g=np.minimum(np.minimum(d,sl),hemr); m=np.where(d<np.minimum(sl,hemr),PALM,PAD); return g,m,np.abs(d-np.minimum(sl,hemr))
 def mesh(f,lo,hi,h,tris,ao_n=80,ao_d=.05):
     ax=[np.arange(a,b,h) for a,b in zip(lo,hi)]; G=np.stack(np.meshgrid(*ax,indexing='ij'),-1); D=np.empty(G.shape[:3],'f4')
@@ -123,11 +125,11 @@ def shade(kind,v,ao,mat,gap):
         bar=(mat==PAD)&(v[:,2]>.0395)&(v[:,2]<.0425)&(v[:,0]>.05); c[bar]=C[TRIM]
     elif kind=='fore':
         S=hexc('#94694c'); c=np.where((mat==BAND)[:,None],hexc('#e9e6dc'),S); r=np.where(mat==BAND,.96,.60)
-        sk=mat!=BAND; mott=noise(v,60,31)*.5+noise(v,200,32)*.5; c[sk]*=(1+.16*(mott[sk]-.5))[:,None]; red=np.clip(noise(v,24,33)-.45,0,1); c[sk]+=np.c_[red*.03,red*-.015,red*-.02][sk]
+        sk=mat!=BAND; hair=noise(v*np.array([1,.18,1]),420,34); mott=noise(v,60,31)*.5+noise(v,200,32)*.5; c[sk]*=(1+.26*(mott[sk]-.5)-.16*np.clip(hair[sk]-.55,0,1)*2)[:,None]; red=np.clip(noise(v,24,33)-.45,0,1); c[sk]+=np.c_[red*.03,red*-.015,red*-.02][sk]
         st=(mat==BAND)&(np.abs(v[:,1]-.078)<.0055); c[st]=hexc('#1f4a38')
         pale=np.clip((-v[:,2]-.005)/.03,0,1)*sk; c+=pale[:,None]*np.array([.035,.03,.028])
     else:
-        S=hexc('#94694c'); c=np.where((mat==PALM)[:,None],S,hexc('#29483c')); r=np.where(mat==PALM,.55,.86); tr=(mat==PAD)&(v[:,1]<.1); c[tr]=hexc('#233f33')
+        S=hexc('#94694c'); c=np.where((mat==PALM)[:,None],S,hexc('#29483c')); r=np.where(mat==PALM,.55,.86); tr=(mat==PAD)&(np.abs(v[:,1]+.019)<.0022); c[tr]*=.62; kn=noise(v,70,41); c[mat==PAD]*=(1+.14*(kn[mat==PAD]-.5))[:,None]
     c=np.clip(c,0,1)*(.30+.70*np.clip(ao*1.12,0,1))[:,None]**.8
     return np.clip(c,0,1),r
 def pack(path,items):
@@ -138,6 +140,6 @@ def pack(path,items):
     open(path,'wb').write(b); print(path,len(b))
 if __name__=='__main__':
     q=float(sys.argv[2]) if len(sys.argv)>2 else 1.; out=[]
-    for kind,f,lo,hi,h,tr in (('glove',glove,(-.066,-.066,-.078),(.096,.074,.162),.00125*q,11000),('fore',forearm,(-.066,-.03,-.06),(.066,.345,.062),.0020,3600),('upper',upper,(-.092,-.05,-.092),(.092,.80,.092),.0026,3400)):
+    for kind,f,lo,hi,h,tr in (('glove',glove,(-.066,-.066,-.078),(.096,.074,.162),.00125*q,11000),('fore',forearm,(-.066,-.03,-.06),(.066,.345,.062),.0018,4600),('upper',upper,(-.092,-.075,-.092),(.092,.80,.092),.0022,7600)):
         v,t,n,ao,mat,gap=mesh(f,lo,hi,h,tr); c,r=shade(kind,v,ao,mat,gap); print(kind,len(v),len(t),v.min(0).round(3),v.max(0).round(3)); out.append((v,t,n,c,r))
     pack(sys.argv[1],out)

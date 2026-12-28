@@ -6,32 +6,32 @@ const lin=h=>new THREE.Color(h);
 // species: height, crown envelope, leaf size, tones
 const SP=[
  {seed:3,h:15,kind:'broad',w:6.6,base:.16,n:1500,leaf:.17,tones:['#3f5a22','#55702b','#6b8534'],bark:'#4a4034'},
- {seed:11,h:17,kind:'oval',w:5.0,base:.13,n:1500,leaf:.15,tones:['#33512a','#48672f','#5f7f3a'],bark:'#4d463c'},
+ {seed:12,h:17,kind:'oval',w:5.6,base:.13,n:1700,leaf:.15,tones:['#33512a','#48672f','#5f7f3a'],bark:'#4d463c'},
  {seed:23,h:13,kind:'broad',w:6.4,base:.18,n:1300,leaf:.18,tones:['#465c28','#5d7432','#76883f'],bark:'#52483a'},
- {seed:31,h:19,kind:'poplar',w:2.2,base:.03,n:1500,leaf:.13,tones:['#3d5a2a','#52722f','#6c8a3e'],bark:'#57503f'},
- {seed:47,h:17,kind:'pine',w:3.9,base:.03,n:1900,leaf:.16,tones:['#22392a','#2c4631','#3b573a'],bark:'#4c3c30'},
+ {seed:31,h:19,kind:'poplar',w:2.3,base:.03,n:1700,leaf:.13,tones:['#3d5a2a','#52722f','#6c8a3e'],bark:'#57503f'},
+ {seed:47,h:17,kind:'pine',w:4.1,base:.03,n:2100,leaf:.16,tones:['#22392a','#2c4631','#3b573a'],bark:'#4c3c30'},
  {seed:59,h:12,kind:'birch',w:3.9,base:.14,n:1300,leaf:.12,tones:['#4f6a30','#66803a','#7f9448'],bark:'#8f8b80'},
  {seed:67,h:3.6,kind:'shrub',w:2.7,base:.0,n:900,leaf:.10,tones:['#34502a','#48662e','#5f7c38'],bark:'#4a4034'},
  {seed:83,h:14,kind:'oval',w:5.8,base:.12,n:1500,leaf:.16,tones:['#3a4f27','#4d6430','#61763a'],bark:'#453b30'},
 ];
 function build(sp){a=sp.seed*7919;const br=[],cl=[];const H=sp.h,yb=H*sp.base;
- const env=(y)=>{const t=(y-yb)/(H-yb);if(t<0||t>1)return 0;if(sp.kind==='broad')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.72)),.55);if(sp.kind==='oval')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.62)),.7);if(sp.kind==='poplar')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.5)),.55);if(sp.kind==='pine')return sp.w*(1-t)*(.92+.1*Math.sin(t*40))+.25;if(sp.kind==='birch')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.6)),.8);return sp.w*Math.sqrt(Math.max(0,1-t*t));};
+ const env=(y)=>{const t=(y-yb)/(H-yb);if(t<0||t>1)return 0;if(sp.kind==='broad')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.72)),.55);if(sp.kind==='oval')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.62)),.7);if(sp.kind==='poplar')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.5)),.55);if(sp.kind==='pine')return sp.w*Math.pow(1-t,.92)*(.82+.2*Math.sin(t*47))+.04;if(sp.kind==='birch')return sp.w*Math.pow(Math.sin(Math.PI*Math.pow(t,.6)),.8);return sp.w*Math.sqrt(Math.max(0,1-t*t));};
  const seg=(p,q,r0,r1)=>br.push([p.clone(),q.clone(),r0,r1]);
  // trunk
  let trunk=[V(0,-.3,0)];const steps=9;for(let i=1;i<=steps;i++){const p=trunk[i-1];trunk.push(V(p.x+G()*.16*H/15,H*(sp.kind==='shrub'?.5:.88)*i/steps,p.z+G()*.16*H/15));}
  const R=H*({shrub:.012,pine:.015,poplar:.015,birch:.012}[sp.kind]||.021);for(let i=0;i<steps;i++)seg(trunk[i],trunk[i+1],R*(1-i/steps*.85)*(i?1:1.35),R*(1-(i+1)/steps*.85));
  const at=y=>{const f=Math.max(0,Math.min(steps-.001,y/(H*(sp.kind==='shrub'?.5:.88))*steps)),i=f|0;return trunk[i].clone().lerp(trunk[i+1],f-i);};
  // limbs reach for clump centres scattered through the envelope; clumps make the crown read as masses with gaps between
- const N=sp.kind==='pine'?60:sp.kind==='poplar'?64:sp.kind==='shrub'?44:sp.kind==='birch'?48:42;const clumps=[];
- for(let k=0,tries=0;k<N&&tries<4000;tries++){const y=sp.kind==='shrub'?.3+(H-.8)*rnd()**1.2:yb+(H-yb)*(sp.kind==='pine'?Math.pow((k+.5)/N,.8):.04+.93*rnd()),e=env(y);const an=rnd()*6.283,rr=e*(sp.kind==='pine'?.55:Math.sqrt(.18+.75*rnd()))*.86;const c=V(Math.cos(an)*rr,y,Math.sin(an)*rr);
-  const cr=sp.kind==='pine'?.45+e*.34:sp.kind==='poplar'?.75+rnd()*.5:sp.kind==='birch'?.7+rnd()*.7:(sp.kind==='shrub'?.5+rnd()*.45:1.05+rnd()*1.0);
+ const N=sp.kind==='pine'?120:sp.kind==='poplar'?96:sp.kind==='shrub'?44:sp.kind==='birch'?48:42;const clumps=[];
+ for(let k=0,tries=0;k<N&&tries<4000;tries++){const y=sp.kind==='shrub'?.3+(H-.8)*rnd()**1.2:yb+(H-yb)*(sp.kind==='pine'?Math.pow((k+.5)/N,.8):.04+.93*rnd()),e=env(y);const an=rnd()*6.283,rr=e*(sp.kind==='pine'?.35+.6*rnd():Math.sqrt(.18+.75*rnd()))*.86;const c=V(Math.cos(an)*rr,y,Math.sin(an)*rr);
+  const cr=sp.kind==='pine'?.16+e*(.24+.16*rnd()):sp.kind==='poplar'?.5+rnd()*.65:sp.kind==='birch'?.7+rnd()*.7:(sp.kind==='shrub'?.5+rnd()*.45:1.05+rnd()*1.0);
   if(clumps.some(q=>q.c.distanceTo(c)<(q.r+cr)*.42))continue;clumps.push({c,r:cr,an});k++;}
  for(const q of clumps){const y0=Math.max(.6,q.c.y-(sp.kind==='pine'?-.15:.35+.45*Math.hypot(q.c.x,q.c.z))*(sp.kind==='poplar'?2.2:1));const p=at(Math.min(y0,H*.84));const m=p.clone().lerp(q.c,.5);m.y+=(sp.kind==='pine'?.05:-.25)*rnd()*Math.hypot(q.c.x,q.c.z)*.4;const L=p.distanceTo(q.c),r0=Math.min(R*.55,.018*L+.02);seg(p,m,r0,r0*.65);seg(m,q.c,r0*.65,r0*.35);
   for(let i=0;i<10;i++){const d=V(G(),G()*.8+.2,G()).normalize().multiplyScalar(q.r*(.6+.5*rnd()));const e2=q.c.clone().add(d);seg(q.c,e2,r0*.32,r0*.1);q.tw=(q.tw||[]);q.tw.push(e2);}}
  // leaves: sprays round each twig
  const pos=[],nor=[],col=[],idx=[];const T=sp.tones.map(lin);const c0=new THREE.Color();
  const total=sp.n*70,vol=clumps.reduce((s,q)=>s+q.r**2,0);
- for(const q of clumps){const cnt=total*q.r**2/vol|0;const tone=rnd();const sprays=Array.from({length:Math.round(12+q.r*16)},()=>{const d=V(G(),G()*.85+.12,G()).normalize().multiplyScalar(q.r*(.45+.62*Math.pow(rnd(),.55)));if(sp.kind==='pine')d.y*=.42;return{p:q.c.clone().add(d),r:q.r*(.20+.22*rnd()),t:rnd()};});
+ for(const q of clumps){const cnt=total*q.r**2/vol|0;const tone=rnd();const sprays=Array.from({length:Math.round(12+q.r*16)},()=>{const d=V(G(),G()*.85+.12,G()).normalize().multiplyScalar(q.r*(.35+.95*Math.pow(rnd(),.8)));if(sp.kind==='pine')d.y*=.42;return{p:q.c.clone().add(d),r:q.r*(.20+.22*rnd()),t:rnd()};});
   for(let i=0;i<cnt;i++){const s=sprays[rnd()*sprays.length|0];const o=V(G(),G()*.75,G()).multiplyScalar(s.r*1.35);const p=s.p.clone().add(o);if(sp.kind==='birch')p.y-=Math.pow(rnd(),2)*.5;
    const out=p.clone().sub(q.c).normalize();const n=out.multiplyScalar(.9).add(V(G(),.55+G(),G()).multiplyScalar(.9)).normalize();
    const t=V(rnd()-.5,rnd()-.5-(sp.kind==='birch'?.6:0),rnd()-.5).cross(n).normalize(),b=n.clone().cross(t);const L=sp.leaf*(.65+.7*rnd()),W=L*(sp.kind==='pine'?.22:.62);
