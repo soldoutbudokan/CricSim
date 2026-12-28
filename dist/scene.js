@@ -3,7 +3,8 @@
 // the CC0 Poly Haven ground maps and HDR skies. No per-frame allocations in hot paths.
 import * as THREE from './vendor/three.module.js';
 import { HDRLoader } from './vendor/HDRLoader.js';
-import { createBowler, runupPosition } from './bowler.js';
+import { createBowler, runupPosition, runupDuration, footfalls } from './bowler.js';
+import { parseCricketer, cricketerMaterial, createFigure } from './cricketer.js';
 import { bladeGeometry, gloveGeometry, paddedPanel, createGloveMaterial } from './equipment.js';
 import { batBasis, random } from './physics.js';
 import { CONTACT_Z } from './bat-control.js';
@@ -72,9 +73,9 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   renderer.info.autoReset = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .88;
   const maxAniso = renderer.capabilities.getMaxAnisotropy(), gl = renderer.getContext();
-  const loader = new THREE.TextureLoader(), hdrLoader = new HDRLoader();
-  let loaded = 0;
-  const track = promise => promise.then(asset => { onProgress(`Loading the ground and light · ${++loaded}/9`); return asset; });
+  const loader = new THREE.TextureLoader(), hdrLoader = new HDRLoader(), binaryLoader = new THREE.FileLoader().setResponseType('arraybuffer');
+  let loaded = 0; const ASSETS = 11;
+  const track = promise => promise.then(asset => { onProgress(`Loading the ground and light · ${++loaded}/${ASSETS}`); return asset; });
   const loadedAssets = await Promise.all([
     track(loader.loadAsync('./assets/sparse_grass_diff_1k.jpg')),
     track(loader.loadAsync('./assets/sparse_grass_nor_gl_1k.jpg')),
@@ -85,9 +86,11 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     track(hdrLoader.loadAsync('./assets/noon_grass_1k.hdr')),
     track(hdrLoader.loadAsync('./assets/lythwood_field_1k.hdr')),
     track(hdrLoader.loadAsync('./assets/evening_field_1k.hdr')),
+    track(binaryLoader.loadAsync('./assets/cricketer.bin')),
+    track(binaryLoader.loadAsync('./assets/cricketer_far.bin')),
   ]);
   onProgress('Weaving the nets…');
-  const [turfColor, turfNormal, turfRoughness, earthColor, earthNormal, earthRoughness, daylight, overcastLight, eveningLight] = loadedAssets;
+  const [turfColor, turfNormal, turfRoughness, earthColor, earthNormal, earthRoughness, daylight, overcastLight, eveningLight, bowlerData, fielderData] = loadedAssets;
   for (const tex of [turfColor, earthColor]) tex.colorSpace = THREE.SRGBColorSpace;
   for (const tex of loadedAssets.slice(0, 6)) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = Math.min(16, maxAniso); }
   for (const hdr of [daylight, overcastLight, eveningLight]) hdr.mapping = THREE.EquirectangularReflectionMapping;
@@ -602,7 +605,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   }
   const ballSurface = ballTexture();
   const ballMat = new THREE.MeshPhysicalMaterial({ map: ballSurface.map, roughnessMap: ballSurface.roughness, color: '#ffffff', roughness: .48, clearcoat: .4, clearcoatRoughness: .32, bumpMap: leatherBump(), bumpScale: .00035 });
-  const athlete = createBowler({ ballMaterial: ballMat });
+  const athlete = createBowler({ ballMaterial: ballMat, model: parseCricketer(bowlerData) });
   const bowler = athlete.group, heldBall = athlete.heldBall;
   scene.add(bowler);
   let idleClock = 0;
@@ -969,5 +972,5 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const warmNext = () => { const kind = warm.shift(); if (!kind) return; pitchTexture(kind); idle(warmNext); };
   idle(warmNext);
   setQuality(quality);
-  return { renderer, scene, camera, setQuality, getPerformanceInfo, setEnvironment, setMenuFrame, updateBat, updateBall, updateGaze, updateFielders, animateBowler, getReleasePosition, runupPosition, pointerWorld, project, render, resetWicket, hitWicket };
+  return { renderer, scene, camera, setQuality, getPerformanceInfo, setEnvironment, setMenuFrame, updateBat, updateBall, updateGaze, updateFielders, animateBowler, getReleasePosition, runupPosition, runupDuration, footfalls, pointerWorld, project, render, resetWicket, hitWicket };
 }
