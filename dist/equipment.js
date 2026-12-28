@@ -118,201 +118,51 @@ export function paddedPanel(width, height, depth, radius = .004) {
   return result;
 }
 
-// Small sewn cords use a four-sided cross-section; their width is under 1 mm.
-function cord(points, radius = .00045, closed = false) {
-  const path = points.map(p => new THREE.Vector3(...p)), positions = [], indices = [];
-  const tangent = new THREE.Vector3(), side = new THREE.Vector3(), normal = new THREE.Vector3();
-  for (let i = 0; i < path.length; i++) {
-    const previous = path[closed ? (i + path.length - 1) % path.length : Math.max(0, i - 1)];
-    const next = path[closed ? (i + 1) % path.length : Math.min(path.length - 1, i + 1)];
-    tangent.subVectors(next, previous).normalize();
-    side.crossVectors(tangent, Math.abs(tangent.y) < .9 ? UP : new THREE.Vector3(1, 0, 0)).normalize();
-    normal.crossVectors(tangent, side).normalize();
-    for (let j = 0; j < 4; j++) {
-      const a = j / 4 * TAU, v = path[i].clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(normal, Math.sin(a) * radius);
-      positions.push(v.x, v.y, v.z);
+// Gloves and arms are sculpted offline (tools/build-kit.py) and stored as quantised vertices with
+// occlusion baked into an sRGB colour and roughness in alpha, the same layout as the cricketer.
+export function parseKit(buffer) {
+  const view = new DataView(buffer), count = view.getUint32(4, true), names = ['glove', 'forearm', 'upperArm'], kit = {}; let at = 8;
+  for (let k = 0; k < count; k++) {
+    const vertices = view.getUint32(at, true), triangles = view.getUint32(at + 4, true), f = i => view.getFloat32(at + 8 + i * 4, true), low = [f(0), f(1), f(2)], step = [f(3), f(4), f(5)]; at += 32;
+    const raw = new Uint16Array(buffer.slice(at, at += vertices * 8)), packed = new Int8Array(buffer.slice(at, at += vertices * 4)), position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3);
+    for (let i = 0; i < vertices; i++) {
+      const l = Math.hypot(packed[i * 4], packed[i * 4 + 1], packed[i * 4 + 2]) || 1;
+      for (let j = 0; j < 3; j++) { position[i * 3 + j] = low[j] + raw[i * 4 + j] * step[j]; normal[i * 3 + j] = packed[i * 4 + j] / l; }
     }
+    const g = new THREE.BufferGeometry(); g.name = names[k];
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buffer.slice(at, at += vertices * 4)), 4, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buffer.slice(at, at + triangles * 6)), 1)); at += triangles * 6; at += -(triangles * 6) & 3;
+    kit[names[k]] = g;
   }
-  joinRings(indices, path.length, 4);
-  if (closed) for (let j = 0; j < 4; j++) {
-    const a = (path.length - 1) * 4 + j, b = (path.length - 1) * 4 + (j + 1) % 4;
-    indices.push(a, b, (j + 1) % 4, a, (j + 1) % 4, j);
-  }
-  return geometry(positions, indices);
+  return kit;
 }
 
-function merge(parts) {
-  const positions = [], normals = [], uvs = [], colors = [], surfaces = [], indices = [], color = new THREE.Color();
-  const vertex = new THREE.Vector3(), n = new THREE.Vector3(), normalMatrix = new THREE.Matrix3();
-  for (const { g, m, c, roughness, grain } of parts) {
-    const offset = positions.length / 3, p = g.attributes.position, uv = g.attributes.uv, no = g.attributes.normal;
-    color.set(c); normalMatrix.getNormalMatrix(m);
-    for (let i = 0; i < p.count; i++) {
-      vertex.fromBufferAttribute(p, i).applyMatrix4(m); n.fromBufferAttribute(no, i).applyMatrix3(normalMatrix).normalize();
-      positions.push(vertex.x, vertex.y, vertex.z); normals.push(n.x, n.y, n.z);
-      colors.push(color.r, color.g, color.b); surfaces.push(roughness, grain);
-      uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
-    }
-    const flip = m.determinant() < 0, count = g.index ? g.index.count : p.count;
-    const index = i => offset + (g.index ? g.index.getX(i) : i);
-    for (let i = 0; i < count; i += 3) indices.push(index(i), index(i + (flip ? 2 : 1)), index(i + (flip ? 1 : 2)));
-    g.dispose();
-  }
-  const result = geometry(positions, indices, uvs);
-  result.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  result.setAttribute('equipmentSurface', new THREE.Float32BufferAttribute(surfaces, 2));
-  return result;
+// The same geometry for the other hand: mirrored in x with its winding put right.
+export function mirrored(source) {
+  const g = source.clone(), p = g.attributes.position.array, n = g.attributes.normal.array, index = g.index.array; g.name = `${source.name}-mirrored`;
+  for (let i = 0; i < p.length; i += 3) { p[i] *= -1; n[i] *= -1; }
+  for (let i = 0; i < index.length; i += 3) { const t = index[i + 1]; index[i + 1] = index[i + 2]; index[i + 2] = t; }
+  return g;
 }
 
-// Rounded rectangular finger sections follow the grip instead of intersecting
-// straight capsules. Cross-section width and padding thickness are independent.
-function fingerSection(start, end, y, radius, width, depth, steps = 7) {
-  const positions = [], indices = [], uvs = [], sides = 12;
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps, t = THREE.MathUtils.lerp(start, end, u);
-    const cap = .50 + .50 * smooth(Math.min(u, 1 - u) / .19);
-    for (let j = 0; j < sides; j++) {
-      const a = j / sides * TAU, cos = Math.cos(a), sin = Math.sin(a);
-      const r = radius + Math.sign(cos) * Math.abs(cos) ** .70 * depth * cap;
-      positions.push(r * Math.cos(t), y + Math.sign(sin) * Math.abs(sin) ** .72 * width * cap, -r * Math.sin(t));
-      uvs.push(u, j / sides);
-    }
-  }
-  joinRings(indices, steps + 1, sides);
-  // Section rings are clockwise relative to this curve's direction.
-  for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
-  for (const top of [false, true]) {
-    const t = top ? end : start, centre = positions.length / 3, ring = top ? steps * sides : 0;
-    positions.push(radius * Math.cos(t), y, -radius * Math.sin(t)); uvs.push(top ? 1 : 0, .5);
-    for (let j = 0; j < sides; j++) {
-      const a = ring + j, b = ring + (j + 1) % sides;
-      if (top) indices.push(centre, b, a); else indices.push(centre, a, b);
-    }
-  }
-  return geometry(positions, indices, uvs);
-}
-
-function cuffGeometry(profile, ribs = false) {
-  const positions = [], indices = [], uvs = [], count = 48;
-  for (let ring = 0; ring < profile.length; ring++) {
-    const [z, rx, ry, cx] = profile[ring];
-    for (let j = 0; j < count; j++) {
-      const a = j / count * TAU, rib = ribs && ring > 0 && ring < profile.length - 1 ? .0003 * (j % 2) : 0;
-      positions.push(cx + (rx + rib) * Math.cos(a), (ry + rib) * Math.sin(a), z); uvs.push(j / count, ring / (profile.length - 1));
-    }
-  }
-  joinRings(indices, profile.length, count);
-  return geometry(positions, indices, uvs);
-}
-
-export function gloveGeometry(thumbUp, mirror) {
-  const parts = [], mirrorMatrix = new THREE.Matrix4().makeScale(mirror ? -1 : 1, 1, 1);
-  const cream = '#e6e2d4', pad = '#f4f1e8', leather = '#c9b793', seam = '#a39d8c', green = '#30473b', shield = '#3b5a49';
-  const add = (g, m = matrix(), c = pad, roughness = .73, grain = .04) => parts.push({ g, m: new THREE.Matrix4().multiplyMatrices(mirrorMatrix, m), c, roughness, grain });
-  const thread = (points, radius = .0004, color = seam, closed = false) => add(cord(points, radius, closed), matrix(), color, .92, .015);
-  const panel = (w, h, d, r, m, color = pad, sewn = true) => {
-    add(paddedPanel(w, h, d, r), m, color);
-    if (!sewn) return;
-    const outline = roundedOutline(w * .92, h * .92, r * .9, 3);
-    add(cord(outline.map(([x, y]) => [x, y, d * .35]), .00036, true), m, seam, .90, .012);
-    // Short stitches along the long sides remain visible in the first-person view.
-    for (const x of [-w * .39, w * .39]) for (let y = -h * .28; y < h * .29; y += .0055) {
-      add(cord([[x, y, d * .435], [x, y + .0022, d * .435]], .00020), m, '#f8f5e9', .94, .01);
-    }
-  };
-
-  // Soft palm/web with a narrowed wrist transition; lower padding has a warmer
-  // suede tone and is visible through the finger flexion channels.
-  const palm = new THREE.SphereGeometry(1, 20, 14), pp = palm.attributes.position;
-  for (let i = 0; i < pp.count; i++) {
-    const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), taper = 1 - .19 * Math.max(0, z);
-    pp.setXYZ(i, .040 + x * .020 * taper, y * .047 * taper, .029 + z * .039);
-  }
-  palm.computeVertexNormals(); add(palm, matrix(), leather, .87, .055);
-  add(new THREE.SphereGeometry(1, 18, 12), matrix(.047, 0, .037, 0, 0, 0, .013, .047, .031), cream, .81, .04);
-
-  // Split back-of-hand shields: tapered toward the cuff with sewn perimeter
-  // welts, then four independently raised knuckle blocks.
-  for (const side of [-1, 1]) {
-    panel(.037, .040, .013, .008, matrix(.060, side * .0215, .038, 0, Math.PI / 2, side * -.035), shield);
-    panel(.024, .033, .010, .006, matrix(.058, side * .018, .065, 0, Math.PI / 2, side * .055), cream);
-  }
-  const reach = [2.45, 2.62, 2.53, 2.19], widths = [.0092, .0098, .0093, .0082], split = [0, .40, .73, 1];
-  for (let k = 0; k < 4; k++) {
-    const y = (k - 1.5) * .0221, start = -.36, end = reach[k], w = widths[k];
-    const knuckleX = k === 1 || k === 2 ? .057 : .053;
-    panel(.022, w * 1.95, .012, .0055, matrix(knuckleX, y, .005, 0, Math.PI / 2 + .13), k === 3 ? cream : shield);
-    add(fingerSection(start - .06, end + .025, y, .028, w * .84, .0064, 14), matrix(), leather, .88, .06);
-    for (let segment = 0; segment < 3; segment++) {
-      const t0 = start + (end - start) * split[segment] + .06, t1 = start + (end - start) * split[segment + 1] - .065;
-      const r = .035 - segment * .0011, depth = segment === 2 ? .0058 : .0069;
-      add(fingerSection(t0, t1, y, r, w, depth), matrix(), segment === 2 ? cream : pad);
-      // Narrow leather piping runs along both sides, clear of the flex joints.
-      for (const side of [-1, 1]) {
-        const points = [];
-        for (let j = 0; j <= 10; j++) {
-          const u = .035 + .93 * j / 10, t = t0 + (t1 - t0) * u;
-          const cap = .50 + .50 * smooth(Math.min(u, 1 - u) / .19), rr = r + depth * cap * .64;
-          points.push([rr * Math.cos(t), y + side * w * cap * .86, -rr * Math.sin(t)]);
-        }
-        thread(points, .00035);
-      }
-    }
-  }
-
-  const ty = thumbUp ? 1 : -1;
-  const thumb = [[.043, ty * .029, .031], [.012, ty * .055, .015], [-.016, ty * .043, -.003]];
-  for (let i = 0; i < 2; i++) {
-    const a = new THREE.Vector3(...thumb[i]), b = new THREE.Vector3(...thumb[i + 1]), direction = b.clone().sub(a), length = direction.length();
-    const m = new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(UP, direction.normalize()), new THREE.Vector3(1, 1, 1));
-    add(new THREE.CapsuleGeometry(i ? .0073 : .0084, length - .010, 3, 10), m, leather, .87, .05);
-    const shield = matrix(.003, 0, .004);
-    panel(i ? .018 : .021, length * .93, .013, .0065, m.clone().multiply(shield), i ? cream : pad);
-  }
-
-  // A hollow, oval elastic cuff meets the existing wrist anchor (.034,0,.105).
-  // Separate inner lining and folded rims avoid the old doughnut silhouette.
-  add(cuffGeometry([[.047, .024, .038, .040], [.059, .029, .042, .037], [.076, .034, .042, .034], [.099, .034, .038, .034], [.106, .032, .036, .034], [.106, .029, .033, .034], [.098, .030, .034, .034]], true), matrix(), cream, .97, .10);
-  // Close the mouth of the cuff where it meets the hand: from above, the batter
-  // otherwise looks through the hollow cuff at the handle and the dark inside.
-  add(cuffGeometry([[.049, .0245, .0385, .040], [.049, .003, .004, .040]]), matrix(), cream, .97, .10);
-  add(cuffGeometry([[.072, .0345, .043, .034], [.075, .0355, .0438, .034], [.089, .0355, .0418, .034], [.092, .0345, .041, .034]]), matrix(), green, .95, .08);
-  for (const [z, rx, ry, cx] of [[.052, .027, .040, .038], [.104, .032, .036, .034]]) {
-    const outline = Array.from({ length: 48 }, (_, i) => [cx + rx * Math.cos(i / 48 * TAU), ry * Math.sin(i / 48 * TAU), z]);
-    thread(outline, .00075, '#d3cebd', true);
-  }
-  for (const z of [.075, .089]) for (let i = 0; i < 40; i++) {
-    const a = i / 40 * TAU, b = a + .052, ry = z < .08 ? .0442 : .0424;
-    thread([[.034 + .036 * Math.cos(a), ry * Math.sin(a), z], [.034 + .036 * Math.cos(b), ry * Math.sin(b), z]], .00024, '#b5b6a5');
-  }
-  panel(.024, .034, .0045, .003, matrix(.071, 0, .083, 0, Math.PI / 2), green, false);
-  panel(.009, .023, .0016, .001, matrix(.074, 0, .083, 0, Math.PI / 2), '#d5dec2', false);
-  // Embossed parallel bars on the strap tab, not a floating badge.
-  for (let i = 0; i < 3; i++) thread([[.075, -.007 + i * .006, .080], [.075, -.007 + i * .006, .086]], .00034, green);
-  const result = merge(parts);
-  result.name = `batting-glove-${mirror ? 'left' : 'right'}-${thumbUp ? 'lower' : 'upper'}`;
-  return result;
-}
-
-// Surface roughness is baked per part. Position-based, derivative-filtered grain
-// has a constant submillimetre scale across leather, thread and fabric; it does
-// not stretch huge quilt squares over the tiny UVs of extruded panels.
-export function createGloveMaterial() {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+// Leather, towelling and skin share one material. Fine grain comes from a noise in object space that
+// fades out before it can alias.
+export function createKitMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 equipmentSurface;\nvarying vec2 vEquipmentSurface;\nvarying vec3 vEquipmentPosition;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEquipmentSurface = equipmentSurface;\nvEquipmentPosition = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEquipmentSurface;\nvarying vec3 vEquipmentPosition;')
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        vec3 grainPosition = vEquipmentPosition * 1750.0;
-        float grainVisibility = 1.0 - smoothstep(0.45, 1.6, length(fwidth(grainPosition)));
-        float grain = fract(sin(dot(floor(grainPosition), vec3(12.9898,78.233,37.719))) * 43758.5453) - 0.5;
-        float weave = sin(vEquipmentPosition.y * 4600.0) * sin(vEquipmentPosition.z * 4600.0);
-        float surfaceDetail = (grain + weave * 0.15) * grainVisibility * vEquipmentSurface.y;
-        roughnessFactor = clamp(vEquipmentSurface.x + surfaceDetail, 0.4, 1.0);
-        diffuseColor.rgb *= 1.0 + surfaceDetail * 0.45;`);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(vColor.rgb, vec3(2.2));\nvBind = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vBind;
+float kitHash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float kitNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(kitHash(i), kitHash(i + vec3(1,0,0)), f.x), mix(kitHash(i + vec3(0,1,0)), kitHash(i + vec3(1,1,0)), f.x), f.y), mix(mix(kitHash(i + vec3(0,0,1)), kitHash(i + vec3(1,0,1)), f.x), mix(kitHash(i + vec3(0,1,1)), kitHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float kitGrain;`)
+      .replace('#include <color_fragment>', `float kitSeen = 1. - smoothstep(.25, .8, length(fwidth(vBind)) * 900.); kitGrain = kitNoise(vBind * 900.) * .65 + kitNoise(vBind * 420.) * .35;
+diffuseColor.rgb *= vColor.rgb * (1. + (kitGrain - .5) * .22 * kitSeen);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vColor.a + (kitGrain - .5) * .25 * kitSeen, .3, 1.);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float h = kitGrain * .00022 * kitSeen; vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)); }`);
   };
-  material.customProgramCacheKey = () => 'cricsim-equipment-grain-v1';
+  material.customProgramCacheKey = () => 'cricsim-kit-v1';
   return material;
 }

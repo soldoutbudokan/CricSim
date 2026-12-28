@@ -4,11 +4,13 @@
 import * as THREE from './vendor/three.module.js';
 import { HDRLoader } from './vendor/HDRLoader.js';
 import { createBowler, runupPosition, runupDuration, footfalls } from './bowler.js';
-import { parseCricketer, cricketerMaterial, createFigure } from './cricketer.js';
-import { bladeGeometry, gloveGeometry, paddedPanel, createGloveMaterial } from './equipment.js';
+import { parseCricketer, cricketerMaterial } from './cricketer.js';
+import { bladeGeometry, paddedPanel, parseKit, mirrored, createKitMaterial } from './equipment.js';
 import { batBasis, random } from './physics.js';
 import { CONTACT_Z } from './bat-control.js';
 import { createGround, GROUND_MAPS } from './ground.js';
+import { createFielders } from './fielders.js';
+import { createPost } from './post.js';
 import { createBackdrop, BACKDROP_MAPS } from './backdrop.js';
 import { BATTING_VIEW, batterMotion, battingFov } from './batter-motion.js';
 import { BOUNDARY, FIELD, SURROUNDS } from './fielding.js';
@@ -76,7 +78,7 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .88;
   const maxAniso = renderer.capabilities.getMaxAnisotropy(), gl = renderer.getContext();
   const loader = new THREE.TextureLoader(), hdrLoader = new HDRLoader(), binaryLoader = new THREE.FileLoader().setResponseType('arraybuffer');
-  let loaded = 0; const MAPS = [...GROUND_MAPS, ...BACKDROP_MAPS], ASSETS = MAPS.length + 5;
+  let loaded = 0; const MAPS = [...GROUND_MAPS, ...BACKDROP_MAPS], ASSETS = MAPS.length + 6;
   const track = promise => promise.then(asset => { onProgress(`Loading the ground and light · ${++loaded}/${ASSETS}`); return asset; });
   const loadedAssets = await Promise.all([
     ...MAPS.map(url => track(loader.loadAsync(url))),
@@ -85,9 +87,10 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     track(hdrLoader.loadAsync('./assets/evening_field_1k.hdr')),
     track(binaryLoader.loadAsync('./assets/cricketer.bin')),
     track(binaryLoader.loadAsync('./assets/cricketer_far.bin')),
+    track(binaryLoader.loadAsync('./assets/kit.bin')),
   ]);
   onProgress('Weaving the nets…');
-  const groundMaps = loadedAssets.slice(0, GROUND_MAPS.length), backdropMaps = loadedAssets.slice(GROUND_MAPS.length, MAPS.length), [daylight, overcastLight, eveningLight, bowlerData, fielderData] = loadedAssets.slice(MAPS.length);
+  const groundMaps = loadedAssets.slice(0, GROUND_MAPS.length), backdropMaps = loadedAssets.slice(GROUND_MAPS.length, MAPS.length), [daylight, overcastLight, eveningLight, bowlerData, fielderData, kitData] = loadedAssets.slice(MAPS.length);
   for (const hdr of [daylight, overcastLight, eveningLight]) hdr.mapping = THREE.EquirectangularReflectionMapping;
   // Azimuth of the photographed sun in each HDR (measured offline from the brightest texel).
   const HDR_SUN_AZIMUTH = { clear: -71.2, overcast: 133.4, evening: 37.8 };
@@ -611,30 +614,15 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   const spareBlade = new THREE.Mesh(blade.geometry, wood.clone()); spareBlade.position.y = .31; spareBlade.castShadow = true; spareBat.add(spareBlade); // its own material, so the contact flash stays on the bat in hand
   const spareHandle = new THREE.Mesh(handle.geometry, handle.material); spareHandle.position.y = .765; spareHandle.scale.z = .85; spareHandle.castShadow = true; spareBat.add(spareHandle);
   scene.add(spareBat);
-  const gloveMat = createGloveMaterial();
-  const gloveGeos = { right: gloveGeometry(true, false), rightTop: gloveGeometry(false, false), left: gloveGeometry(true, true), leftTop: gloveGeometry(false, true) };
-  const gloves = [new THREE.Mesh(gloveGeos.right, gloveMat), new THREE.Mesh(gloveGeos.rightTop, gloveMat)];
-  for (const g of gloves) { g.castShadow = true; g.receiveShadow = true; scene.add(g); }
-  // The physics grip sits a metre in front of the eye, beyond any real reach, so full arms would fill the
-  // frame. Draw gloves plus forearm sleeves that fade out toward the elbow instead (local y: wrist 0, elbow .36).
-  const fadeArm = (sh, cut) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vArmY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArmY = position.y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vArmY;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + cut);
-  };
-  const armMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, bumpMap: knitBump(), bumpScale: .0008, transparent: true });
-  armMat.onBeforeCompile = sh => fadeArm(sh, 'diffuseColor.a *= 1.0 - smoothstep(0.15, 0.28, vArmY);\nif (diffuseColor.a < 0.02) discard;'); // no depth writes from faded texels
-  const armDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  armDepth.onBeforeCompile = sh => fadeArm(sh, 'if (vArmY > 0.22) discard;'); // shadow only from the part you can see
-  const SKIN = '#b5865f', SWEATER = '#d8cfb6', TRIM = '#1f3a2c', L_UPPER = .5, L_FORE = .36;
-  const forearmGeo = mergeGeometries([
-    { g: lathe([[.036, -.01], [.038, 0], [.040, .035], [.041, .055]], 24), c: SKIN, uv: [0, 0] },
-    { g: lathe([[.042, .042], [.047, .049], [.047, .071], [.050, .086], [.048, .12], [.057, .23], [.061, .31]], 28), c: SWEATER },
-    { g: new THREE.TorusGeometry(.046, .0025, 8, 36), m: mat4(0, .051, 0, Math.PI / 2), c: TRIM },
-    { g: new THREE.TorusGeometry(.046, .0015, 8, 36), m: mat4(0, .065, 0, Math.PI / 2), c: TRIM },
-    { g: new THREE.SphereGeometry(.045, 24, 8, 0, TAU, 0, Math.PI / 2), m: mat4(0, .07, 0, 0, 0, 0, 1, 2, 1), c: SWEATER }, // solid end seen down the sleeve, shaded like its walls
-  ]);
-  const arms = [0, 1].map(() => ({ fore: new THREE.Mesh(forearmGeo, armMat) }));
-  for (const a of arms) { a.fore.castShadow = true; a.fore.receiveShadow = true; a.fore.customDepthMaterial = armDepth; scene.add(a.fore); }
+  const kitMat = createKitMaterial(), kitParts = parseKit(kitData), kitGeometry = { right: kitParts, left: Object.fromEntries(Object.entries(kitParts).map(([name, g]) => [name, mirrored(g)])) };
+  // Index 0 is the bottom hand, 1 the top hand. For a right-hander the bottom hand is the right one.
+  const gloves = [0, 1].map(() => new THREE.Mesh(kitParts.glove, kitMat));
+  const arms = [0, 1].map(() => ({ fore: new THREE.Mesh(kitParts.forearm, kitMat), upper: new THREE.Mesh(kitParts.upperArm, kitMat) }));
+  for (const m of [...gloves, ...arms.flatMap(a => [a.fore, a.upper])]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+  function dressArms() {
+    const sides = hand === 'left' ? ['left', 'right'] : ['right', 'left'];
+    sides.forEach((side, i) => { gloves[i].geometry = kitGeometry[side].glove; arms[i].fore.geometry = kitGeometry[side].forearm; arms[i].upper.geometry = kitGeometry[side].upperArm; });
+  }
   const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, bumpMap: quiltBump(), bumpScale: .00055 });
   // Pads: a cream shell twice as wide as it is deep, seven tapered bolsters that follow its
   // curve from the instep to the knee, three knee rolls bent round the shin, a top flap,
@@ -659,28 +647,25 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   const padGeo = mergeGeometries(padParts);
   const pads = [new THREE.Mesh(padGeo, padMat), new THREE.Mesh(padGeo, padMat)]; for (const p of pads) { p.receiveShadow = true; scene.add(p); } // seen at the foot of a portrait screen and while the gaze follows a struck ball
   let hand = 'right', handSign = 1, lastBatX = .25, lastBatY = .48, lastBatZ = .06, batSpeed = 0;
-  const wristLocal = new THREE.Vector3(.034, 0, .105), gloveY = [.40, .51];
+  const wristLocal = new THREE.Vector3(.0395, -.002, .125), gloveY = [.395, .505], L_FORE = .285, L_UPPER = .38;
   const kick = new THREE.Vector3(), headOffset = new THREE.Vector3(), headVel = new THREE.Vector3(); let kickRoll = 0, headRoll = 0, headRollVel = 0, flash = 0;
   function setHand(h) {
     if (h === hand) return; hand = h; handSign = h === 'left' ? -1 : 1;
-    gloves[0].geometry = h === 'left' ? gloveGeos.left : gloveGeos.right; gloves[1].geometry = h === 'left' ? gloveGeos.leftTop : gloveGeos.rightTop;
+    dressArms();
   }
-  // Two-bone analytic IK: fixed bone lengths, elbow pole out-and-down, torso lean absorbs overreach.
-  // Only the forearm is drawn; the solved elbow aims it and orients the glove cuff.
+  dressArms();
+  // Both forearms run back from the gloves to the batter's side, away from the face of the bat and the line
+  // of the ball. The forearm keeps its length; the sleeve runs from the elbow to a shoulder that is
+  // always below the frame and on past it, so it is never cut off in view and never stretches.
   function solveArm(i, wristW, shoulderW) {
-    const side = (i === 0 ? 1 : -1) * handSign, S = _v[3].copy(shoulderW), axis = _v[4].subVectors(wristW, S);
-    let d = Math.max(axis.length(), .001); const reach = L_UPPER + L_FORE - .01; axis.divideScalar(d);
-    const arm = arms[i], E = _v[6];
-    // Translate the shoulder girdle on a long reach instead of stretching the
-    // sleeve. The hands remain attached and both arm segments keep their length.
-    if (d > reach) { S.addScaledVector(axis, d - reach); d = reach; }
-    if (d < Math.abs(L_UPPER - L_FORE) + .01) { const min = Math.abs(L_UPPER - L_FORE) + .01; S.addScaledVector(axis, d - min); d = min; }
-    {
-      const a = (L_UPPER * L_UPPER - L_FORE * L_FORE + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L_UPPER * L_UPPER - a * a));
-      const pole = _v[5].crossVectors(UP, axis).multiplyScalar(side); pole.y -= .55; pole.addScaledVector(axis, -pole.dot(axis)).normalize();
-      E.copy(S).addScaledVector(axis, a).addScaledVector(pole, h);
-    }
-    arm.fore.position.copy(wristW); arm.fore.quaternion.setFromUnitVectors(UP, _v[2].subVectors(E, wristW).normalize());
+    const arm = arms[i], axis = _v[4].subVectors(shoulderW, wristW), d = Math.max(.05, axis.length()); axis.divideScalar(d);
+    const upperLength = Math.max(L_UPPER, d - L_FORE + .012), a = clamp((L_FORE * L_FORE - upperLength * upperLength + d * d) / (2 * d), -L_FORE, L_FORE), h = Math.sqrt(Math.max(0, L_FORE * L_FORE - a * a));
+    const pole = _v[5].set(handSign * (i ? .25 : .5), -1, .1); pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+    const E = _v[6].copy(wristW).addScaledVector(axis, a).addScaledVector(pole, h);
+    const y = _v[2].subVectors(E, wristW).normalize(), z = _v[3].copy(pole).addScaledVector(y, -pole.dot(y)).normalize(), x = _v[1].crossVectors(y, z);
+    arm.fore.position.copy(wristW); arm.fore.quaternion.setFromRotationMatrix(_m2.makeBasis(x, y, z));
+    const uy = _v[2].subVectors(shoulderW, E).normalize(); z.copy(pole).addScaledVector(uy, -pole.dot(uy)).normalize(); x.crossVectors(uy, z);
+    arm.upper.position.copy(E); arm.upper.quaternion.setFromRotationMatrix(_m2.makeBasis(x, uy, z));
     return E;
   }
   function updateBat(b) {
@@ -700,7 +685,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
       for (let pass = 0; pass < 2; pass++) {
         const zAxis = _v[12].copy(toward).addScaledVector(handleAxis, -toward.dot(handleAxis)).normalize(), xAxis = _v[13].crossVectors(handleAxis, zAxis).normalize();
         glove.quaternion.setFromRotationMatrix(_m2.makeBasis(xAxis, handleAxis, zAxis)); glove.position.copy(centre); glove.updateMatrixWorld(true);
-        const wrist = _v[7].set(wristLocal.x * handSign, wristLocal.y, wristLocal.z).applyMatrix4(glove.matrixWorld); // left-hand gloves are mirrored in x
+        const wrist = _v[7].set(wristLocal.x * handSign * (i ? -1 : 1), wristLocal.y, wristLocal.z).applyMatrix4(glove.matrixWorld); // the left hand is the right mirrored in x
         const elbow = solveArm(i, wrist, shoulder);
         toward = _v[11].subVectors(elbow, centre);
       }
@@ -726,13 +711,14 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // Tilted so the right-hand floodlight head sits just above the frame at every aspect (its NDC y does not depend on aspect).
   menuCamera.position.set(2.15, 1.7, 2.35); menuCamera.lookAt(-.15, .5, -10);
   let menuFrame = null;
-  const batterMeshes = [batGroup, ...gloves, ...pads, ...arms.map(arm => arm.fore)];
+  const batterMeshes = [batGroup, ...gloves, ...pads, ...arms.flatMap(arm => [arm.fore, arm.upper])];
   function setMenuFrame(frame) {
     menuFrame = frame;
     for (const mesh of batterMeshes) mesh.visible = !frame;
     if (frame && frame.width > 0 && frame.height > 0) { menuCamera.aspect = frame.width / frame.height; menuCamera.updateProjectionMatrix(); }
   }
-  let renderedFrames = 0;
+  let renderedFrames = 0, post = null;
+  const bufferFrame = { x: 0, y: 0, width: 0, height: 0 };
   function render() {
     renderer.info.reset();
     bowlerContact.position.set(bowler.position.x, PITCH_TOP + .002, bowler.position.z);
@@ -740,12 +726,18 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     bowlerContact.scale.setScalar(1 + Math.max(0, bowler.position.y) * .5);
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (menuFrame && menuFrame.width > 0 && menuFrame.height > 0) {
-      const f = menuFrame, bottom = height - f.y - f.height;
+      const f = menuFrame, bottom = height - f.y - f.height, k = renderer.getPixelRatio();
+      if (quality.finish) {
+        bufferFrame.x = Math.round(f.x * k); bufferFrame.y = Math.round(bottom * k); bufferFrame.width = Math.round(f.width * k); bufferFrame.height = Math.round(f.height * k);
+        renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height); (post ||= createPost(renderer)).render(scene, menuCamera, bufferFrame, quality.samples);
+      } else {
       renderer.setViewport(f.x, bottom, f.width, f.height);
       renderer.setScissor(Math.max(0, f.x), Math.max(0, bottom), Math.max(0, Math.min(width, f.x + f.width) - Math.max(0, f.x)), Math.max(0, Math.min(height, bottom + f.height) - Math.max(0, bottom)));
       renderer.setScissorTest(true); renderer.render(scene, menuCamera);
+      }
     } else {
-      renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height); renderer.render(scene, camera);
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height);
+      if (quality.finish) (post ||= createPost(renderer)).render(scene, camera, null, quality.samples); else renderer.render(scene, camera);
     }
     // Three.js always requests an alpha drawing buffer, and alpha-to-coverage grass and chalk
     // leave partial alpha in it, so fill the alpha channel or the page tints their edges. Only
@@ -756,6 +748,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   }
   function setQuality(profile) {
     quality = { ...quality, ...profile };
+    if (!quality.finish) { post?.release(); post = null; }
     const shadowChanged = renderer.shadowMap.enabled !== quality.shadows;
     renderer.shadowMap.enabled = quality.shadows;
     if (sun.shadow.mapSize.x !== quality.shadowMapSize) {
@@ -819,41 +812,27 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   function getReleasePosition() { bowler.updateMatrixWorld(true); heldBall.getWorldPosition(_v[0]); releaseOut.x = _v[0].x; releaseOut.y = _v[0].y; releaseOut.z = _v[0].z; return releaseOut; }
 
   // ---------------------------------------------------------------- set field
-  // The boundary rope and ten fielders in whites and club-green caps, one instanced
-  // mesh per body part. They show only with the set field, which also takes the
+  // The boundary rope and ten fielders in whites and club-green caps.
+  // They show only with the set field, which also takes the
   // nets, their skirts and fittings, the long grass, the benches and the lane kit away
   // and moves the surrounds out beyond the rope.
   const rope = new THREE.Mesh(new THREE.TorusGeometry(BOUNDARY.radius, .035, 6, 256), new THREE.MeshStandardMaterial({ color: '#f3f0e4', roughness: .8 }));
   rope.name = 'Boundary rope'; rope.rotation.x = -Math.PI / 2; rope.position.set(BOUNDARY.x, .035, BOUNDARY.z); rope.receiveShadow = true; scene.add(rope);
-  const whitesMat = new THREE.MeshStandardMaterial({ color: '#ece8da', roughness: .85 }), skinMat = new THREE.MeshStandardMaterial({ color: '#b48663', roughness: .6 }), capMat = new THREE.MeshStandardMaterial({ color: '#1f3a2c', roughness: .8 });
-  const FIELDERS = FIELD.length, fielderParts = [];
-  const fielderPart = (geometry, material, perFielder, name) => { const m = new THREE.InstancedMesh(geometry, material, FIELDERS * perFielder); m.name = name; m.castShadow = true; m.frustumCulled = false; scene.add(m); fielderParts.push(m); return m; };
-  const fielderTorsos = fielderPart(new THREE.CapsuleGeometry(.17, .42, 4, 12).scale(1, 1, .72), whitesMat, 1, 'Fielder torsos');
-  const fielderHeads = fielderPart(new THREE.SphereGeometry(.105, 14, 10), skinMat, 1, 'Fielder heads');
-  const fielderCaps = fielderPart(mergeGeometries([{ g: new THREE.SphereGeometry(.112, 14, 6, 0, TAU, 0, Math.PI / 2), m: mat4(0, 0, 0) }, { g: new THREE.CylinderGeometry(.09, .09, .012, 14, 1, false, -Math.PI / 2, Math.PI), m: mat4(0, .004, .06, 0, 0, 0, 1, 1, 1.3) }]), capMat, 1, 'Fielder caps');
-  const fielderLegs = fielderPart(new THREE.CapsuleGeometry(.07, .74, 4, 10).translate(0, -.44, 0), whitesMat, 2, 'Fielder legs');
-  const fielderArms = fielderPart(new THREE.CapsuleGeometry(.045, .5, 4, 8).translate(0, -.29, 0), skinMat, 2, 'Fielder arms');
+  const FIELDERS = FIELD.length, fielderParts = [], fielders = createFielders({ model: parseCricketer(fielderData), material: cricketerMaterial(), count: FIELDERS });
+  for (const group of fielders.meshes) { scene.add(group); fielderParts.push(group); }
   const fielderShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTexture(64, [[0, 'rgba(8,16,8,.55)'], [.45, 'rgba(8,16,8,.28)'], [1, 'rgba(8,16,8,0)']]), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), FIELDERS);
   fielderShadows.name = 'Fielder shadows'; fielderShadows.frustumCulled = false; scene.add(fielderShadows); fielderParts.push(fielderShadows);
   const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat, ...laneKit];
   function setField(on) { rope.visible = on; for (const m of fielderParts) m.visible = on; for (const m of fieldHidden) m.visible = !on;
     otherStumps.count = on ? 3 : 9; otherBails.count = on ? 2 : 6; // no stumps on the strips either side of a match pitch
     const k = on ? SURROUNDS.scale : 1; surrounds.scale.setScalar(k); surrounds.position.set(SURROUNDS.x * (1 - k), 0, SURROUNDS.z * (1 - k)); }
-  const fielderBase = new THREE.Matrix4(), fielderTrunk = new THREE.Matrix4(), fielderPose = new THREE.Matrix4(), fielderOut = new THREE.Matrix4();
-  const placePart = (mesh, index, parent, x, y, swing = 0) => { fielderPose.makeRotationX(swing).setPosition(x, y, 0); mesh.setMatrixAt(index, fielderOut.multiplyMatrices(parent, fielderPose)); };
-  // Each fielder is {x, z, heading, stride, running}: feet on the grass, facing along
-  // heading. A runner leans in and swings legs and arms with the distance covered.
-  function updateFielders(list) {
+  const fielderShade = new THREE.Matrix4(), shadeTurn = new THREE.Quaternion();
+  // Each shadow is a soft ellipse laid away from the sun and longer the lower it stands.
+  function updateFielders(list, ready = false) {
     if (!rope.visible || !list) return;
-    for (let i = 0; i < FIELDERS; i++) {
-      const f = list[i], swing = f.running ? Math.sin(f.stride * 2.4) * .7 : 0;
-      fielderBase.makeRotationY(f.heading).setPosition(f.x, 0, f.z); fielderShadows.setMatrixAt(i, fielderPose.makeTranslation(f.x, .02, f.z));
-      fielderPose.makeRotationX(f.running ? .18 : 0).setPosition(0, .92, 0); fielderTrunk.multiplyMatrices(fielderBase, fielderPose);
-      placePart(fielderTorsos, i, fielderTrunk, 0, .38); placePart(fielderHeads, i, fielderTrunk, 0, .8); placePart(fielderCaps, i, fielderTrunk, 0, .83);
-      placePart(fielderLegs, i * 2, fielderBase, -.1, .92, swing); placePart(fielderLegs, i * 2 + 1, fielderBase, .1, .92, -swing);
-      placePart(fielderArms, i * 2, fielderTrunk, -.25, .64, -swing * .8); placePart(fielderArms, i * 2 + 1, fielderTrunk, .25, .64, swing * .8);
-    }
-    for (const m of fielderParts) m.instanceMatrix.needsUpdate = true;
+    const flat = Math.hypot(sun.position.x, sun.position.z), length = Math.min(2.4, 1.1 * flat / sun.position.y), ax = -sun.position.x / flat, az = -sun.position.z / flat; shadeTurn.setFromAxisAngle(UP, Math.atan2(ax, az));
+    for (let i = 0; i < FIELDERS; i++) { const f = list[i]; f.ready = ready; fielderShadows.setMatrixAt(i, fielderShade.compose(_v[0].set(f.x + ax * length * .42, .036, f.z + az * length * .42), shadeTurn, _v[1].set(.75, 1, .7 + length * .85))); }
+    fielders.update(list, clock, frameDt); fielderShadows.instanceMatrix.needsUpdate = true;
   }
   setField(false);
 

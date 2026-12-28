@@ -16,10 +16,8 @@ export function batterMotion(bat, hand = 1) {
   const turn = (bat.turn || 0) * 0.38 + bat.yaw * 0.1;
   const drop = -forward * 0.05 + clamp(bat.y - 0.65, -0.2, 0.7) * 0.12;
   const depth = -forward * 0.26 + back * 0.10;
-  const shoulders = [1, -1].map(side => {
-    const x = side * hand * 0.21;
-    return { x: shift + x * Math.cos(turn), y: 1.38 + drop, z: 1.04 + depth - x * Math.sin(turn) };
-  });
+  // Seen from the batter's own eyes both arms come in from the back-foot side; each shoulder stays below the frame.
+  const shoulders = [.60, .46].map((x, i) => ({ x: shift + hand * (x * Math.cos(turn)), y: .84 + i * .06 + drop, z: 1.04 + depth - hand * (x - .4) * Math.sin(turn) }));
   return {
     shoulders, turn, forward, back,
     front: { x: -0.17 * hand + shift * 0.5, y: 0, z: 0.55 - forward * 0.26 + back * 0.04 },

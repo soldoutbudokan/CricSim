@@ -4,15 +4,15 @@ export const GRAPHICS_MODES = Object.freeze(['auto', 'balanced', 'eco', 'high'])
 
 const balanced = Object.freeze({
   id: 'balanced', fps: 60, maxPixelRatio: 1.25, maxPixels: 1_800_000,
-  shadowMapSize: 1024, shadows: true, grassDensity: .6, details: true,
+  shadowMapSize: 1024, shadows: true, grassDensity: .6, details: true, finish: true, samples: 2,
 });
 const eco = Object.freeze({
   id: 'eco', fps: 30, maxPixelRatio: 1, maxPixels: 1_000_000,
-  shadowMapSize: 512, shadows: false, grassDensity: .3, details: false,
+  shadowMapSize: 512, shadows: false, grassDensity: .3, details: false, finish: false, samples: 0,
 });
 const high = Object.freeze({
   id: 'high', fps: 60, maxPixelRatio: 1.75, maxPixels: 3_000_000,
-  shadowMapSize: 2048, shadows: true, grassDensity: 1, details: true,
+  shadowMapSize: 2048, shadows: true, grassDensity: 1, details: true, finish: true, samples: 4,
 });
 const autoProfiles = Object.freeze([
   balanced,

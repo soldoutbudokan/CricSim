@@ -14,7 +14,7 @@ const SPECIES = {
 };
 // Sun, sky and haze as the trees see them, in the same units as the sky panorama.
 const LIGHT = {
-  clear: { sun: [3.5, 3.2, 2.65], sky: [.70, .86, 1.08], haze: [.50, .60, .68], reach: .0021, disc: 0, sky0: 1 },
+  clear: { sun: [3.5, 3.2, 2.65], sky: [.70, .82, .96], haze: [.50, .60, .67], reach: .0017, disc: 0, sky0: 1 },
   overcast: { sun: [.34, .34, .33], sky: [1.0, 1.05, 1.1], haze: [.50, .52, .545], reach: .0042, disc: 0, sky0: 1 },
   evening: { sun: [3.3, 1.75, .80], sky: [.42, .43, .56], haze: [.80, .60, .42], reach: .0036, disc: 1, sky0: .9 },
 };
@@ -52,8 +52,8 @@ c=mix(c,uHaze,smoothstep(.0,-.02,d.y));gl_FragColor=vec4(c,1.);
   const pick = list => list[Math.floor(rng() * list.length)];
   for (let i = 0; i < 90; i++) plant(pick(['oak', 'lime', 'ash', 'maple', 'oak', 'spruce']), (i + rng() * .8) / 90 * Math.PI * 2, 190 + rng() * 26, 1.15 + rng() * .5, { occ: .5, tone: .9, shade: false });
   for (let i = 0; i < 80; i++) plant('shrub', (i + rng() * .7) / 80 * Math.PI * 2, 172 + rng() * 6, 1.9 + rng() * .8, { occ: .3, tone: .86, shade: false });
-  for (let i = 0; i < 58; i++) plant(pick(['oak', 'ash', 'lime', 'maple', 'ash', 'birch', 'oak']), (i + rng() * .85) / 58 * Math.PI * 2, 88 + rng() * 22, .78 + rng() * .42, { occ: .35 });
-  for (let i = 0; i < 84; i++) plant('shrub', (i + rng() * .9) / 84 * Math.PI * 2, 80 + rng() * 6, .55 + rng() * .5, { occ: .15, tone: .92 });
+  for (let i = 0; i < 92; i++) plant(pick(['oak', 'ash', 'lime', 'maple', 'ash', 'oak', 'birch', 'spruce']), (i + rng() * 2.6) / 92 * Math.PI * 2, 88 + rng() * 34, .66 + rng() * rng() * .72, { occ: .4, tone: .86 + rng() * .22 });
+  for (let i = 0; i < 120; i++) plant('shrub', (i + rng() * 2.4) / 120 * Math.PI * 2, 82 + rng() * 22, .5 + rng() * rng() * 1.1, { occ: .15, tone: .78 + rng() * .25 });
   for (const [kind, deg, radius, scale] of [['oak', -41, 63, 1.06], ['birch', -30, 58, .92], ['ash', -19, 70, .98], ['maple', 8, 72, .86], ['lime', 17, 66, .95], ['oak', 47, 64, 1.0], ['birch', 56, 57, .95], ['poplar', 23.5, 82, .98], ['poplar', 25.6, 83, 1.06], ['poplar', 27.8, 82, .94], ['spruce', -52, 66, .92], ['ash', -63, 60, 1.05], ['lime', 68, 62, 1.0], ['maple', -78, 60, 1.0], ['oak', 82, 62, .98]])
     plant(kind, deg * Math.PI / 180, radius, scale);
   plants.sort((a, b) => b.order - a.order);

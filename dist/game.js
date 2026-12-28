@@ -616,7 +616,7 @@ try{
       const visualDelta=lastRenderTime?Math.min((now-lastRenderTime)/1000,.1):0;lastRenderTime=now;
       if(!paused)view.animateBowler(phase,phase==='runup'?phaseTime:delivery?.time??0,phase==='intro'||phase==='ready'?conditions():deliveryConfig);
       view.updateGaze(delivery,visualDelta,paused);view.updateBat(bat);view.updateBall(delivery,config.guide);
-      const field=phase==='intro'||phase==='ready'?conditions():deliveryConfig;if(field.field==='set')view.updateFielders(fieldersAt(delivery?.play,delivery?.time??0,field.hand));view.render();updateHud();
+      const field=phase==='intro'||phase==='ready'?conditions():deliveryConfig;if(field.field==='set')view.updateFielders(fieldersAt(delivery?.play,delivery?.time??0,field.hand),phase!=='intro'&&phase!=='ready');view.render();updateHud();
     }
     // A paused canvas is retained. Resize, quality changes, and resume explicitly
     // invalidate it; hidden tabs schedule neither simulation nor graphics work.
