@@ -94,9 +94,9 @@ def upper(P):
     a=np.arctan2(P[...,2],P[...,0]); sx=np.interp(y,[-.06,0,.1,.3],[.0535,.0545,.0580,.0640]); sz=np.interp(y,[-.06,0,.1,.3],[.0500,.0525,.0575,.0660])
     ridge=lambda q:.5-.5*np.cos(2*np.pi*q)
     spiral=y*13+a*.55+1.1*noise(P,14,4); cross_=y*9-a*.8+1.3*noise(P,11,6)
-    fold=.0075*(ridge(spiral)**1.7-.40)*np.exp(-((y-.06)/.085)**2)*(.6+.4*np.sin(a+1.1))+.0060*(ridge(cross_)**1.6-.40)*np.exp(-((y-.22)/.14)**2)+.0014*(noise(P,26,7)-.5)*2+.0030*np.sin(a*3+.7)*np.exp(-((y+.04)/.03)**2)
+    fold=.0075*(ridge(spiral)**1.7-.40)*np.exp(-((y-.06)/.085)**2)*(.6+.4*np.sin(a+1.1))+.0060*(ridge(cross_)**1.6-.40)*np.exp(-((y-.22)/.14)**2)+.0014*(noise(P,26,7)-.5)*2
     r=np.sqrt((P[...,0]/sx)**2+(P[...,2]/sz)**2); s=(r-1)*np.minimum(sx,sz)*.9-fold
-    hem=-.040+.004*np.sin(a+.6); sl=np.maximum(s,np.maximum(hem-y,y-.78))
+    hem=-.032+.002*np.sin(a+.6); sl=np.maximum(s,np.maximum(hem-y,y-.78))
     hemr=np.maximum(np.abs(s-.0004)-.0016,np.abs(y-hem-.010)-.010)-.0004
     g=np.minimum(np.minimum(d,sl),hemr); m=np.where(d<np.minimum(sl,hemr),PALM,PAD); return g,m,np.abs(d-np.minimum(sl,hemr))
 def mesh(f,lo,hi,h,tris,ao_n=80,ao_d=.05):
@@ -125,11 +125,11 @@ def shade(kind,v,ao,mat,gap):
         bar=(mat==PAD)&(v[:,2]>.0395)&(v[:,2]<.0425)&(v[:,0]>.05); c[bar]=C[TRIM]
     elif kind=='fore':
         S=hexc('#94694c'); c=np.where((mat==BAND)[:,None],hexc('#e9e6dc'),S); r=np.where(mat==BAND,.96,.60)
-        sk=mat!=BAND; hair=noise(v*np.array([1,.18,1]),420,34); mott=noise(v,60,31)*.5+noise(v,200,32)*.5; c[sk]*=(1+.26*(mott[sk]-.5)-.16*np.clip(hair[sk]-.55,0,1)*2)[:,None]; red=np.clip(noise(v,24,33)-.45,0,1); c[sk]+=np.c_[red*.03,red*-.015,red*-.02][sk]
+        sk=mat!=BAND; mott=noise(v,34,31); c[sk]*=(1+.09*(mott[sk]-.5))[:,None]; red=np.clip(noise(v,24,33)-.45,0,1); c[sk]+=np.c_[red*.03,red*-.015,red*-.02][sk]
         st=(mat==BAND)&(np.abs(v[:,1]-.078)<.0055); c[st]=hexc('#1f4a38')
         pale=np.clip((-v[:,2]-.005)/.03,0,1)*sk; c+=pale[:,None]*np.array([.035,.03,.028])
     else:
-        S=hexc('#94694c'); c=np.where((mat==PALM)[:,None],S,hexc('#29483c')); r=np.where(mat==PALM,.55,.86); tr=(mat==PAD)&(np.abs(v[:,1]+.019)<.0022); c[tr]*=.62; kn=noise(v,70,41); c[mat==PAD]*=(1+.14*(kn[mat==PAD]-.5))[:,None]
+        S=hexc('#94694c'); c=np.where((mat==PALM)[:,None],S,hexc('#29483c')); r=np.where(mat==PALM,.55,.86); tr=(mat==PAD)&(np.abs(v[:,1]+.011)<.0022); c[tr]*=.62; kn=noise(v,70,41); c[mat==PAD]*=(1+.14*(kn[mat==PAD]-.5))[:,None]
     c=np.clip(c,0,1)*(.30+.70*np.clip(ao*1.12,0,1))[:,None]**.8
     return np.clip(c,0,1),r
 def pack(path,items):
@@ -140,6 +140,6 @@ def pack(path,items):
     open(path,'wb').write(b); print(path,len(b))
 if __name__=='__main__':
     q=float(sys.argv[2]) if len(sys.argv)>2 else 1.; out=[]
-    for kind,f,lo,hi,h,tr in (('glove',glove,(-.066,-.066,-.078),(.096,.074,.162),.00125*q,11000),('fore',forearm,(-.066,-.03,-.06),(.066,.345,.062),.0018,4600),('upper',upper,(-.092,-.075,-.092),(.092,.80,.092),.0022,7600)):
-        v,t,n,ao,mat,gap=mesh(f,lo,hi,h,tr); c,r=shade(kind,v,ao,mat,gap); print(kind,len(v),len(t),v.min(0).round(3),v.max(0).round(3)); out.append((v,t,n,c,r))
+    for kind,f,lo,hi,h,tr in (('glove',glove,(-.066,-.066,-.078),(.096,.074,.162),.00125*q,9600),('fore',forearm,(-.066,-.03,-.06),(.066,.345,.062),.0018,3600),('upper',upper,(-.092,-.075,-.092),(.092,.80,.092),.0022,5000)):
+        v,t,n,ao,mat,gap=mesh(f,lo,hi,h,tr); c,r=shade(kind,v,ao,mat,gap); v[:,1]=np.where((kind=='upper')&(v[:,1]>.45),.45+(v[:,1]-.45)*2.2,v[:,1]); print(kind,len(v),len(t),v.min(0).round(3),v.max(0).round(3)); out.append((v,t,n,c,r))
     pack(sys.argv[1],out)

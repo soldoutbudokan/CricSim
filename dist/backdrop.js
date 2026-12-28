@@ -31,9 +31,16 @@ export function createBackdrop(maps, { anisotropy, time }) {
     uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);gl_Position=p.xyww;}',
     fragmentShader: `uniform sampler2D uSky;uniform vec3 uSun,uHaze;uniform float uGain,uDisc;varying vec3 vDir;
+float skyHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float skyNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(skyHash(i),skyHash(i+vec2(1,0)),f.x),mix(skyHash(i+vec2(0,1)),skyHash(i+vec2(1,1)),f.x),f.y);}
+float billow(vec2 p){float a=.5,o=0.;for(int k=0;k<4;k++){o+=a*abs(skyNoise(p)*2.-1.);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.55;}return o;}
 void main(){vec3 d=normalize(vDir);float el=max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963;float u=atan(d.z,d.x)/6.2831853;
-vec3 c=texture2D(uSky,vec2(u,max(pow(el,.6),.004))).rgb*1.6*uGain;
-float m=max(dot(d,uSun),0.);c+=uDisc*(vec3(46.,30.,14.)*smoothstep(.99978,.99992,m)+vec3(3.4,1.9,.8)*pow(m,2600.)+vec3(1.1,.62,.26)*pow(m,260.)+vec3(.34,.18,.07)*pow(m,34.));
+// The panorama is soft when the camera looks up at a high ball: finer billows roughen the cloud edges and fold their undersides.
+vec2 roof=normalize(vDir).xz/(max(normalize(vDir).y,0.)+.22);float b1=billow(roof*9.),b2=billow(roof*9.+41.7),near=smoothstep(.04,.30,el);
+vec2 at=vec2(u,max(pow(el,.6),.004))+(vec2(b1,b2)-.36)*vec2(.0075,.017)*near;
+vec3 c=texture2D(uSky,at).rgb;float cloud=smoothstep(.45,.85,min(c.r,c.g)/max(c.b,.01));
+c*=(1.+(.36-b1)*.42*cloud*near)*1.6*uGain;
+float m=max(dot(d,uSun),0.);c+=uDisc*(vec3(46.,30.,14.)*smoothstep(.99990,.99997,m)+vec3(3.4,1.9,.8)*pow(m,2600.)+vec3(1.1,.62,.26)*pow(m,260.)+vec3(.34,.18,.07)*pow(m,34.));
 c=mix(c,uHaze,smoothstep(.0,-.02,d.y));gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

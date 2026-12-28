@@ -63,7 +63,7 @@ if (inside > .001) {
   // Rolling presses the dead grass into the clay: a smooth, paler face with only some straw left on it.
   float rolled = (.42 + .34 * smoothstep(.35, .65, texture2D(macroMap, q / 3.3 + .2).g)) * (1. - uSurface.w * .4);
   clay = mix(clay, STRIP * vec3(1.02, 1.07, 1.22) * mix(.93, 1.07, mid.g), rolled);
-  clay *= mix(vec3(1.), broad / STRIP, .55) * uTint * mix(.80, 1.17, wear.b) * mix(.90, 1.10, macro.b);
+  clay *= mix(vec3(1.), broad / STRIP, .22) * uTint * mix(.80, 1.17, wear.b) * mix(.90, 1.10, macro.b);
   float bare = clamp(wear.r * uSurface.y * 1.25, 0., 1.);
   clay = mix(clay, clay * vec3(.70, .60, .50) * mix(.75, 1.2, grain - .4), smoothstep(.12, .85, bare));
   vec3 ns = texture2D(stripNormal, q / 1.2).rgb * 2. - 1.;

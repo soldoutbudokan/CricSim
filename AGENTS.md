@@ -106,6 +106,7 @@ When changing Flow, run `tests/flow-control.test.mjs`; its `tests/flow-hand.mjs`
 - Transparent layers draw in this order: sky (-10), tree shade (-6), trees (-5), then nets. Trees blend and do not write depth, so anything new behind the nets must be opaque or get its own `renderOrder`.
 - The bowling end is open: the side and roof nets stop at z = -24, and the run-up starts near z = -30. `dist/physics.js` stops a ball at the sight screen, not at an end net.
 - The shape of a run-up is a pure function of time. `runupDuration(config)` is when the ball is released, and it differs between pace and spin; never assume a constant.
+- `ground.setShade` paints the shade of the buildings, which stand outside the shadow map. The shadow map covers the lanes in the nets and the whole ground in a set field; the sun direction must be the same in both.
 - Scene budgets in `tests/scene-geometry.test.mjs` are 250,000 triangles and 200 draws before culling and shadows.
 
 ## Git

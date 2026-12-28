@@ -348,7 +348,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += (0.012 + uWind * 0.5) * uv.y * uv.y * sin(uTime * 1.7 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.35);');
   };
   // Long grass only where the mower cannot reach: tight to both faces of every skirt, then sparse rough outside the nets.
-  const TUFTS = 2300, tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS); tufts.receiveShadow = true;
+  const TUFTS = 1950, tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS); tufts.receiveShadow = true;
   const tuftTip = new THREE.Color('#ffffff'); n = 0;
   const tuft = (x, z, s) => { if (n >= TUFTS) return; dummy.position.set(x, 0, z); dummy.rotation.set(0, rng() * TAU, 0); dummy.scale.set(s, s * (.75 + rng() * .5), s); dummy.updateMatrix(); tufts.setMatrixAt(n, dummy.matrix); tufts.setColorAt(n, _c1.set('#dfe6c8').lerp(tuftTip, rng())); n++; };
   for (const nx of [-9.6, -3.1, 3.1, 9.6]) for (const face of [-1, 1]) for (let z = -23.9; z < 3.5; z += .075 + rng() * .16) tuft(nx + face * (.04 + rng() * rng() * .3), z, .45 + rng() * .45);
@@ -586,7 +586,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; trailIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < TRAIL; i++) { const f = i / (TRAIL - 1); trailFade[i * 2] = f; trailFade[i * 2 + 1] = f; }
   const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); trailGeo.setAttribute('aFade', new THREE.BufferAttribute(trailFade, 1)); trailGeo.setIndex(trailIndex); trailGeo.setDrawRange(0, 0);
-  const trailMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color('#fff2c6') } }, vertexShader: 'attribute float aFade;varying float vFade;void main(){vFade=aFade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform vec3 uColor;varying float vFade;void main(){gl_FragColor=vec4(uColor*vFade*vFade*0.34,1.0);}', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const trailMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color('#fff2c6') }, uGain: { value: 1 } }, vertexShader: 'attribute float aFade;varying float vFade;void main(){vFade=aFade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform vec3 uColor;uniform float uGain;varying float vFade;void main(){gl_FragColor=vec4(uColor*vFade*vFade*0.34*uGain,1.0);}', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const trail = new THREE.Mesh(trailGeo, trailMat); trail.frustumCulled = false; scene.add(trail); trail.visible = false;
   // Bounce guide: a lime ring (the UI accent) with a faint dark outline, so it reads on every pitch tint.
   const bounceTex = radialTexture(128, [[0, 'rgba(201,242,107,0)'], [.6, 'rgba(201,242,107,0)'], [.74, 'rgba(201,242,107,0.95)'], [.86, 'rgba(20,40,20,0.35)'], [1, 'rgba(20,40,20,0)']]);
@@ -603,6 +603,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     ballGroup.position.set(d.p.x, d.p.y, d.p.z); ballGroup.rotation.set(d.time * d.spin * .21, d.time * d.spin, d.time * 14);
     ballShadow.position.set(d.p.x, PITCH_TOP + .004, d.p.z); ballShadow.scale.setScalar(.5 + d.p.y * .45); ballShadow.material.opacity = Math.max(.05, .34 - d.p.y * .05) * (.55 + .45 * Math.min(1, sun.intensity / 4.2)); // softer under cloud
     const dist = camera.position.distanceTo(ballGroup.position);
+    ballGroup.scale.setScalar(1.2 * clamp(dist / 14, 1, 2.8)); // a high ball stays findable against the sky
     ballGlow.visible = (!d.hit || d.inPlay) && dist > 3; if (ballGlow.visible) { ballGlow.position.copy(ballGroup.position); ballGlow.scale.setScalar(Math.max(.1, dist * .011)); ballGlow.material.opacity = .5 * smooth((dist - 3) / 4); }
     if (d.bounce && markedDelivery !== d) {
       markedDelivery = d; bounceTime = 0; dustTime = 0; bounceMarker.position.set(d.bounce.x, PITCH_TOP + .006, d.bounce.z);
@@ -610,11 +611,14 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
       for (let i = 0; i < DUST; i++) { dustPos[i * 3] = d.bounce.x; dustPos[i * 3 + 1] = PITCH_TOP + .02; dustPos[i * 3 + 2] = d.bounce.z; const a = rng() * TAU, s = .3 + rng() * .9; dustVel[i * 3] = Math.cos(a) * s; dustVel[i * 3 + 1] = .4 + rng() * 1.2; dustVel[i * 3 + 2] = Math.sin(a) * s * .6 - .4; }
     }
     if (d.hit && hitDelivery !== d) { hitDelivery = d; const strength = clamp(d.exitSpeed / 110, .2, 1); kick.set((d.contact.x > 0 ? -1 : 1) * .004 * strength, -.012 * strength, .006 * strength); kickRoll = (d.contact.edge ? .012 : .006) * strength * (d.contact.x > 0 ? 1 : -1); flash = .6 + .4 * d.contact.quality; }
+    // The streak belongs to a ball in flight: it goes once the ball has been hit, has passed the bat or has slowed down.
+    const gone = d.hit ? (d.inPlay ? .35 : 0) : 1 - smooth((d.p.z - .2) / 1.2);
+    trailMat.uniforms.uGain.value = lerp(trailMat.uniforms.uGain.value, d.path.length < 3 ? 1 : gone, d.path.length < 3 ? 1 : .3);
     const len = d.path.length, start = Math.max(0, len - TRAIL), count = len - start;
     if (count >= 2) {
       const camDir = _v[0].subVectors(camera.position, ballGroup.position).normalize(), side = _v[1], dir = _v[2];
       for (let i = 0; i < count; i++) {
-        const p = d.path[start + i], q = d.path[start + Math.min(count - 1, i + 1)], r = d.path[start + Math.max(0, i - 1)];
+        const p = i === count - 1 ? d.p : d.path[start + i], q = d.path[start + Math.min(count - 1, i + 1)], r = d.path[start + Math.max(0, i - 1)];
         dir.set(q.x - r.x, q.y - r.y, q.z - r.z); if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1); side.crossVectors(dir, camDir).normalize();
         const w = lerp(.004, .034, i / (count - 1)) * .5, o = (TRAIL - count + i) * 6, f = i / (count - 1); trailFade[(TRAIL - count + i) * 2] = f; trailFade[(TRAIL - count + i) * 2 + 1] = f;
         trailPos[o] = p.x + side.x * w; trailPos[o + 1] = p.y + side.y * w; trailPos[o + 2] = p.z + side.z * w; trailPos[o + 3] = p.x - side.x * w; trailPos[o + 4] = p.y - side.y * w; trailPos[o + 5] = p.z - side.z * w;

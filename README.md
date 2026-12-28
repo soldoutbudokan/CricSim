@@ -200,6 +200,12 @@ npm run check
 
 `dist` is portable to any static host and uses relative asset paths, including under GitHub Pages' `/CricSim/` prefix and the `/CricSim/preview/<slug>/` previews. Publication is configured by `.github/workflows/deploy-prod.yml` and `deploy-preview.yml`; `scripts/build-pages.mjs` prepares the versioned static output and `scripts/publish-pages.sh` commits it to `gh-pages`.
 
+### Verification status, 2026-12-28
+
+The scene was rebuilt for realism: a modelled bowler and fielders on one skinned figure, sculpted gloves and arms, a per-pixel lawn and rolled strip, relit trees and ray-marched skies, anti-aliased netting with an open bowling end, shadows across the whole set field and an image finish on Balanced and High. The bowling action was sampled every millisecond for joint and body jumps, and six consecutive still frames were compared for shimmer. An outside review of the first draft listed 14 faults; the arms, sleeves, strip, shadows, shaded skirts, trees, overcast and evening skies, fielder poses, ball streak and result card were then reworked.
+
+Headless Chromium with software WebGL showed the ready view in all three weathers, all four surfaces, the set field with grounded and lofted hits, left-handed batting, off spin, a Flow push, Eco, portrait and the opening screen, without console errors. All 161 automated tests, the runtime smoke test and the syntax checks pass. Frame rate, sound and feel still need a player check on a real GPU.
+
 ### Verification status, 2026-12-21
 
 A simulated player with set timing and aiming errors was run through the set field before and after this change. Before, lofting every ball scored six off each one with perfect play and about 4.5 a ball with sloppy play, and grounded strokes were almost never out, so there was no reason to do anything else. The rope went from 23 m to 31 m, and timing and contact point now decide height and power. Over the six chases, good, average and novice simulated players now win 98/90/68% (village), 98/70/38% (Sunday), 90/65/15% (lights), 83/40/23% (green), 68/48/8% (turner) and 80/38/3% (final). These are simulated players; the targets need checking against real ones. Two older test limits were widened because power now depends on where the ball meets the blade: the exit-speed spread across input rates (12 to 18 km/h) and the effect of a leaning push (5 to 12 km/h).
