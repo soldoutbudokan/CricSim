@@ -157,10 +157,16 @@ This remains a simulation foundation, **not a finished photorealistic or validat
 ## Structure and checks
 
 - `dist/physics.js`: deterministic simulation, presets, collision model.
-- `dist/scene.js`: Three.js environment, procedural textures and models, batter rig, camera.
-- `dist/bowler.js`: merged articulated bowler, the over/around line, continuous delivery timeline and planted-foot leg animation.
-- `dist/equipment.js`: shaped bat and gloves, sewn panel geometry and leather/fabric surface material.
-- `tests/bowler.test.mjs`: the release handoff, continuity under skipped frames, planted feet, the shoe tread on the pitch, the mesh budget, the over/around line for both arms, clearance of the stumps through the whole action and the front heel behind the popping crease.
+- `dist/scene.js`: builds the nets, buildings, kit, ball and wickets, holds the batter rig and camera, and draws the frame.
+- `dist/ground.js`: lawn, rolled strips, wear, cracks, damp and creases in one plane and one material.
+- `dist/backdrop.js`: the sky for each weather and the trees, relit from the sun and open sky baked into their atlas.
+- `dist/post.js`: the image finish for Balanced and High: contact shade, bloom, tone mapping, grade and edge smoothing. Eco draws straight to the page.
+- `dist/cricketer.js`: loads the skinned figure and poses it (two-bone legs, arms, hands).
+- `dist/bowler.js`: the over/around line, run-up, delivery stride and follow-through as pure functions of time.
+- `dist/fielders.js`: ten fielders in whites: standing, ready and running.
+- `dist/equipment.js`: the shaped blade, sewn panels, and the sculpted gloves and arms with their material.
+- `tools/`: the generators for everything in `dist/assets`; see `tools/README.md`. Not used by the game, tests or deploys.
+- `tests/bowler.test.mjs`: the release handoff, continuity of every bone under skipped frames, the planted front foot, soles on the turf, footfalls, the mesh budget, the over/around line for both arms, clearance of the stumps through the whole action and the front heel behind the popping crease.
 - `tests/scene-geometry.test.mjs`: real scene construction and geometry checks with browser/GPU boundaries stubbed; environment, quality, handedness and delivery-animation coverage. This does not compile shaders or verify rendered pixels.
 - `dist/render-policy.js`: quality budgets, frame pacing and sustained-load adaptation.
 - `tests/runtime-smoke.mjs`: actual game entrypoint with a simulated browser lifecycle and real bat/ball physics; run with `npm run test:runtime` (also included in `npm test`).
@@ -173,7 +179,7 @@ This remains a simulation foundation, **not a finished photorealistic or validat
 - `dist/innings.js`: the ball-by-ball log, its figures and advice, and the geometry of the session sheet's charts.
 - `dist/shot-feedback.js`: feedback from the stroke sampled at contact or at the crease, the control rule for leaves, result headlines and miss-diagram geometry.
 - `dist/audio.js`: generated impact sound and ambience.
-- `dist/assets`: CC0 ground maps and HDR environments (about 9.8 MB total).
+- `dist/assets`: generated textures and models plus three CC0 HDR lights (about 4 MB total).
 - `dist/fonts`: Newsreader (regular and italic), Barlow Condensed and DM Sans, latin subsets (about 130 KB). All three are under the SIL Open Font License; each licence sits beside its fonts in `dist/fonts` (`NEWSREADER-OFL.txt`, `BARLOW-CONDENSED-OFL.txt`, `DM-SANS-OFL.txt`).
 - `dist/index.html` / `dist/style.css`: the interface; `dist/menu.css` isolates the scorebook-style opening screen from the in-play HUD.
 - `tests/physics.test.mjs`: trajectory, speed, pace variation, bounce, contact, near-miss, outcome, and determinism checks.

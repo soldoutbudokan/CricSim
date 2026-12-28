@@ -4,7 +4,7 @@ CricSim is a first-person cricket nets practice simulator: aim a contact point a
 
 ## Layout
 
-- `dist/` is the shipped source. What is in `dist` is what players run; there is no compile step. `dist/index.html`, `dist/style.css` and `dist/menu.css` are the interface, `dist/game.js` the entry point, and `dist/physics.js`, `dist/bat-control.js`, `dist/bowler.js`, `dist/equipment.js`, `dist/scene.js`, `dist/render-policy.js`, `dist/batter-motion.js`, `dist/shot-feedback.js`, `dist/fielding.js`, `dist/chase.js`, `dist/innings.js`, `dist/shortcuts.js` and `dist/audio.js` the modules. `dist/vendor/` holds Three.js, `dist/assets/` the CC0 ground maps and HDR skies (see `ASSETS.md`), `dist/fonts/` the self-hosted fonts. All asset paths are relative so the game works from any directory, including `/CricSim/` and `/CricSim/preview/<slug>/` on GitHub Pages.
+- `dist/` is the shipped source. What is in `dist` is what players run; there is no compile step. `dist/index.html`, `dist/style.css` and `dist/menu.css` are the interface, `dist/game.js` the entry point, and `dist/physics.js`, `dist/bat-control.js`, `dist/bowler.js`, `dist/equipment.js`, `dist/scene.js`, `dist/ground.js`, `dist/backdrop.js`, `dist/post.js`, `dist/cricketer.js`, `dist/fielders.js`, `dist/render-policy.js`, `dist/batter-motion.js`, `dist/shot-feedback.js`, `dist/fielding.js`, `dist/chase.js`, `dist/innings.js`, `dist/shortcuts.js` and `dist/audio.js` the modules. `dist/vendor/` holds Three.js, `dist/assets/` the generated textures and models and the CC0 HDR lights (see `ASSETS.md`; generators in `tools/`, run by hand, never in CI), `dist/fonts/` the self-hosted fonts. All asset paths are relative so the game works from any directory, including `/CricSim/` and `/CricSim/preview/<slug>/` on GitHub Pages.
 - `tests/` holds `node:test` files (`*.test.mjs`) and `runtime-smoke.mjs`, which boots the real game entry point against a simulated DOM, frame scheduler, renderer and audio. Tests import modules straight from `dist/`.
 - `scripts/build-pages.mjs` copies `dist` into `.pages-dist` and gives every local script, import and stylesheet a content-versioned `?v=` URL so a fresh page never mixes cached modules from an older release. `scripts/publish-pages.sh` commits a built directory into the `gh-pages` branch.
 - `.github/workflows/deploy-prod.yml` and `deploy-preview.yml` publish production and branch previews (below).
@@ -99,6 +99,14 @@ When changing Flow, run `tests/flow-control.test.mjs`; its `tests/flow-hand.mjs`
 - `standardPose` opens the face through contact (`STANDARD_STROKE.arc`), so early strokes go up and late ones down. `IMPACT` in `dist/physics.js` sets how power falls off the middle, how an off-centre hit twists the face, and how much the wrists add. `BOUNDARY`, `FIELD` and `RUNNING` in `dist/fielding.js` set the ground; `SURROUNDS` moves the buildings out beyond the rope in a set field. Together these decide what a stroke is worth. `tests/balance.test.mjs` guards the trade: lofting pays more and gets out more. After changing any of them, run it with `tests/fielding.test.mjs` and `tests/chase.test.mjs`, and check that the chase targets in `dist/chase.js` still make sense.
 - `dist/chase.js` holds the chases and has no DOM or clock. During a chase `conditions()` in `game.js` supplies the bowling, ground and field instead of `config`, and the keys in `CHASE_SETS` are refused; never write chase conditions into the saved preferences. Results are saved as `cricsim-chases`.
 - `dist/innings.js` turns the ball log into figures, advice and chart points; `game.js` only draws them. Outcomes on the charts differ by shape as well as colour.
+
+## Graphics
+
+- `quality.finish` in `dist/render-policy.js` turns on `dist/post.js`. Balanced and High use it; Eco must stay a single direct pass. Three.js applies tone mapping only when it draws to the page, so `post.js` does its own; keep the two looking alike.
+- Transparent layers draw in this order: sky (-10), tree shade (-6), trees (-5), then nets. Trees blend and do not write depth, so anything new behind the nets must be opaque or get its own `renderOrder`.
+- The bowling end is open: the side and roof nets stop at z = -24, and the run-up starts near z = -30. `dist/physics.js` stops a ball at the sight screen, not at an end net.
+- The shape of a run-up is a pure function of time. `runupDuration(config)` is when the ball is released, and it differs between pace and spin; never assume a constant.
+- Scene budgets in `tests/scene-geometry.test.mjs` are 250,000 triangles and 200 draws before culling and shadows.
 
 ## Git
 

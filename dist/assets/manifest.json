@@ -1,136 +1,23 @@
 {
   "assets": [
     {
-      "name": "Dirt",
-      "author": "Charlotte Baglioni",
-      "source": "https://polyhaven.com/a/dirt",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "dirt_diff_1k.jpg",
-      "bytes": 730425,
-      "sha256": "6ce6ca7e28ed046f7f93fa60dcb29f8cf42cd5a539adc5676675acccfa34efd3",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt/dirt_diff_1k.jpg",
-      "map": "base color / diffuse"
-    },
-    {
-      "name": "Dirt",
-      "author": "Charlotte Baglioni",
-      "source": "https://polyhaven.com/a/dirt",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "dirt_nor_gl_1k.jpg",
-      "bytes": 1202783,
-      "sha256": "5a5f97d920fdcdf352b350b95558bf48bb306be1fe61a47418aadc60b7deb0ce",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt/dirt_nor_gl_1k.jpg",
-      "map": "OpenGL normal"
-    },
-    {
-      "name": "Dirt",
-      "author": "Charlotte Baglioni",
-      "source": "https://polyhaven.com/a/dirt",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "dirt_rough_1k.jpg",
-      "bytes": 253549,
-      "sha256": "eff62d5ae7bf0c46b84173bc46f07528dd164aa39f5d550c93a805b36f54b704",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt/dirt_rough_1k.jpg",
-      "map": "roughness"
-    },
-    {
-      "name": "Sparse Grass",
-      "author": "Amal Kumar",
-      "source": "https://polyhaven.com/a/sparse_grass",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "sparse_grass_diff_1k.jpg",
-      "bytes": 955945,
-      "sha256": "ae94f2b34597b9108eefd88217f55eccaec6d6b382e858a478ee92df90e66617",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sparse_grass/sparse_grass_diff_1k.jpg",
-      "map": "base color / diffuse"
-    },
-    {
-      "name": "Sparse Grass",
-      "author": "Amal Kumar",
-      "source": "https://polyhaven.com/a/sparse_grass",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "sparse_grass_nor_gl_1k.jpg",
-      "bytes": 1440314,
-      "sha256": "1c840a24807346ddaaf94a5057aee4078fcec3a4cd84bfe45da7d3b480ef460b",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sparse_grass/sparse_grass_nor_gl_1k.jpg",
-      "map": "OpenGL normal"
-    },
-    {
-      "name": "Sparse Grass",
-      "author": "Amal Kumar",
-      "source": "https://polyhaven.com/a/sparse_grass",
-      "kind": "PBR texture",
-      "resolution": [
-        1024,
-        1024
-      ],
-      "physical_width_m": 2,
-      "file": "sparse_grass_rough_1k.jpg",
-      "bytes": 463340,
-      "sha256": "9ebe6d03a9551c17d1802835c92c1442acb8f5d38d4874ee8c37770f11c4bed1",
-      "license": "CC0 1.0",
-      "license_url": "https://polyhaven.com/license",
-      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sparse_grass/sparse_grass_rough_1k.jpg",
-      "map": "roughness"
-    },
-    {
       "name": "Noon Grass",
       "author": "Greg Zaal",
       "source": "https://polyhaven.com/a/noon_grass",
       "kind": "HDRI",
       "resolution": [
-        1024,
-        512
+        256,
+        128
       ],
       "condition": "clear",
-      "file": "noon_grass_1k.hdr",
-      "bytes": 1557132,
-      "sha256": "63413e8b3d8b4c394396d05ab9c7c590a8d70e2cf45187054d198d42f0209939",
+      "file": "noon_grass_256.hdr",
+      "bytes": 131121,
+      "sha256": "9638c9f3dd664bf883293cda77644652ab489bd442b30aa7085ebc7cad43a8bf",
       "license": "CC0 1.0",
       "license_url": "https://polyhaven.com/license",
       "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/noon_grass_1k.hdr"
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/noon_grass_1k.hdr",
+      "changes": "box-filtered from the 1024x512 original; used for lighting and reflections only"
     },
     {
       "name": "Lythwood Field",
@@ -138,17 +25,18 @@
       "source": "https://polyhaven.com/a/lythwood_field",
       "kind": "HDRI",
       "resolution": [
-        1024,
-        512
+        256,
+        128
       ],
       "condition": "overcast",
-      "file": "lythwood_field_1k.hdr",
-      "bytes": 1565709,
-      "sha256": "985179551a5b2e1ae7103856a017c1d6ec3f74f5039e90394d84f693d1be7cc3",
+      "file": "lythwood_field_256.hdr",
+      "bytes": 131121,
+      "sha256": "ee1d07b365f0e69260f75a3482308d0feba5be6639d6f5a132c8b610f39ddc32",
       "license": "CC0 1.0",
       "license_url": "https://polyhaven.com/license",
       "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_field_1k.hdr"
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_field_1k.hdr",
+      "changes": "box-filtered from the 1024x512 original; used for lighting and reflections only"
     },
     {
       "name": "Evening Field",
@@ -156,17 +44,166 @@
       "source": "https://polyhaven.com/a/evening_field",
       "kind": "HDRI",
       "resolution": [
-        1024,
-        512
+        256,
+        128
       ],
       "condition": "evening",
-      "file": "evening_field_1k.hdr",
-      "bytes": 1598539,
-      "sha256": "47f8d9d0fcfd632a7e372bd4053a99680f5717b42cb831cd4fdaa8331f313e18",
+      "file": "evening_field_256.hdr",
+      "bytes": 131121,
+      "sha256": "32fd941806dd821e36daf207cf20da45a7a626dd95e9d2dce07bde80bb72d7df",
       "license": "CC0 1.0",
       "license_url": "https://polyhaven.com/license",
       "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/evening_field_1k.hdr"
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/evening_field_1k.hdr",
+      "changes": "box-filtered from the 1024x512 original; used for lighting and reflections only"
+    },
+    {
+      "name": "cracks",
+      "kind": "texture",
+      "file": "cracks.webp",
+      "bytes": 70622,
+      "sha256": "4107d322f414817bb30c5f423bd0432723976b8406a80f9397bdb332f6cd0a7f",
+      "generator": "tools/masks.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "cricketer",
+      "kind": "model",
+      "file": "cricketer.bin",
+      "bytes": 386226,
+      "sha256": "f1493c85815385286292df9fc8264a4843a8361dc81352c39b35014c7e02ba19",
+      "generator": "tools/build-cricketer.py",
+      "source": "MakeHuman base mesh and targets (MPFB2 data)",
+      "license": "CC0 1.0",
+      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "cricketer far",
+      "kind": "model",
+      "file": "cricketer_far.bin",
+      "bytes": 171784,
+      "sha256": "688f5d497ccc1f8db2d2929b09a548e1b01c2dfb8875798bd00ca6408aca29c8",
+      "generator": "tools/build-cricketer.py",
+      "source": "MakeHuman base mesh and targets (MPFB2 data)",
+      "license": "CC0 1.0",
+      "legal_license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "kit",
+      "kind": "model",
+      "file": "kit.bin",
+      "bytes": 251640,
+      "sha256": "84dc2a2fa6c21e0f82c97505ec8006f6cde145f5fa277cfa6c0df1bba4387be3",
+      "generator": "tools/build-kit.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "lawn colour",
+      "kind": "texture",
+      "file": "lawn_colour.webp",
+      "bytes": 693006,
+      "sha256": "1b18cba5a3236f354f78a36f9bd8b5508a3135c0459840000d0d0eb22cc25324",
+      "generator": "tools/turf.html",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "lawn normal",
+      "kind": "texture",
+      "file": "lawn_normal.webp",
+      "bytes": 409362,
+      "sha256": "300fb90223ee7b63f1603b35babd27149c61183f70a5f124f35fba2836cae008",
+      "generator": "tools/turf.html",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "macro",
+      "kind": "texture",
+      "file": "macro.webp",
+      "bytes": 20744,
+      "sha256": "41fb4c5d3ecd8b23fe61dab41698528e1a3444e5e017a23db5099df9a46b94dc",
+      "generator": "tools/masks.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "sky clear",
+      "kind": "texture",
+      "file": "sky_clear.webp",
+      "bytes": 86188,
+      "sha256": "c56face820069e533b26924c5c0c5a9f415b1effa1c0abb283a7a11213763dce",
+      "generator": "tools/sky.py, tools/pack-backdrop.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "sky evening",
+      "kind": "texture",
+      "file": "sky_evening.webp",
+      "bytes": 50678,
+      "sha256": "e4e916452ada413582133229c3d499b02a1b538aee6812434a90c534e614c927",
+      "generator": "tools/sky.py, tools/pack-backdrop.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "sky overcast",
+      "kind": "texture",
+      "file": "sky_overcast.webp",
+      "bytes": 14684,
+      "sha256": "c729bf9958492213f4fea01ff1636847b4bd127e8bdfd1314bc82c8b6d516cdd",
+      "generator": "tools/sky.py, tools/pack-backdrop.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "strip colour",
+      "kind": "texture",
+      "file": "strip_colour.webp",
+      "bytes": 398670,
+      "sha256": "50cdb9f759dfcdc2874a1226986abdd40faffbc4311177052dc0320dad982f7c",
+      "generator": "tools/turf.html",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "strip normal",
+      "kind": "texture",
+      "file": "strip_normal.webp",
+      "bytes": 72812,
+      "sha256": "440d4addbb75eccd794f8a79da723922720f127cbf8c2b2398b0a34e42e6de1e",
+      "generator": "tools/turf.html",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "strip wear",
+      "kind": "texture",
+      "file": "strip_wear.webp",
+      "bytes": 124852,
+      "sha256": "9ff8c993d2eb9cf92236dcfec10618b9bb210585f3a1a31bb3e93dc9611d8e13",
+      "generator": "tools/masks.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "trees colour",
+      "kind": "texture",
+      "file": "trees_colour.webp",
+      "bytes": 80302,
+      "sha256": "aa0af995264066a5d9dc846476e20d6780a7e413bb84de4a8ff075d20f3840cf",
+      "generator": "tools/trees.html, tools/pack-backdrop.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "trees light",
+      "kind": "texture",
+      "file": "trees_light.webp",
+      "bytes": 328428,
+      "sha256": "3504ee0b62d36dbcee4444c1f3e4be5995d6ef60213d43eddc1caa7061544f7a",
+      "generator": "tools/trees.html, tools/pack-backdrop.py",
+      "source": "made for CricSim"
+    },
+    {
+      "name": "trees mask",
+      "kind": "texture",
+      "file": "trees_mask.webp",
+      "bytes": 500666,
+      "sha256": "58ca253a91d92d8a353b6911c27b2a24ca4e3b631f8bf2047370b66c9d9dcc79",
+      "generator": "tools/trees.html, tools/pack-backdrop.py",
+      "source": "made for CricSim"
     }
   ]
 }

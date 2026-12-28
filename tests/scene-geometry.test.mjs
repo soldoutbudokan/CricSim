@@ -40,8 +40,11 @@ async function bootScene() {
     setViewport(...values) { assert.ok(values.every(Number.isFinite)); }
     setScissor(...values) { assert.ok(values.every(Number.isFinite)); }
     setScissorTest() {}
+    getDrawingBufferSize(target) { return target.set(canvas.width, canvas.height); }
+    setRenderTarget(target) { this.target = target; if (target) assert.ok(target.width >= 1 && target.height >= 1); }
     getContext() { return { COLOR_BUFFER_BIT: 0x4000, colorMask() {}, clear() {} }; }
     render(scene, camera) {
+      if (camera.isOrthographicCamera) { assert.ok(scene.children.every(o => o.material.isShaderMaterial)); this.passes = (this.passes || 0) + 1; return; } // an image-finish pass
       scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
       const budget = sceneBudget(scene);
       this.info.render.calls = budget.draws;
@@ -51,7 +54,12 @@ async function bootScene() {
   class TextureLoader {
     async loadAsync(url) { assert.match(url, /^\.\/assets\//); requested.push(url); return new THREE.Texture(); }
   }
+  class FileLoader {
+    setResponseType(type) { assert.equal(type, 'arraybuffer'); return this; }
+    async loadAsync(url) { assert.match(url, /^\.\/assets\/.*\.bin$/); requested.push(url); const b = await fs.readFile(new URL(`../dist/${url}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
+  }
   const context = vm.createContext({
+    TextDecoder,
     document: { createElement(tag) { assert.equal(tag, 'canvas'); return makeCanvas(); } },
     window: { devicePixelRatio: 2, requestIdleCallback: callback => idle.push(callback) },
     ResizeObserver: class { constructor(callback) { resized.push(callback); } observe() {} },
@@ -63,7 +71,7 @@ async function bootScene() {
     if (modules.has(url)) return modules.get(url);
     let mod;
     if (url.endsWith('/vendor/three.module.js') || url.endsWith('/vendor/HDRLoader.js')) {
-      const exports = url.endsWith('/vendor/HDRLoader.js') ? { HDRLoader: TextureLoader } : { ...THREE, TextureLoader, WebGLRenderer: Renderer };
+      const exports = url.endsWith('/vendor/HDRLoader.js') ? { HDRLoader: TextureLoader } : { ...THREE, TextureLoader, FileLoader, WebGLRenderer: Renderer };
       mod = new vm.SyntheticModule(Object.keys(exports), function () {
         for (const [name, value] of Object.entries(exports)) this.setExport(name, value);
       }, { context, identifier: url });
@@ -79,9 +87,9 @@ async function bootScene() {
   const messages = [];
   const view = await entry.namespace.createScene(canvas, message => messages.push(message), qualityProfile('balanced'));
   while (idle.length) idle.shift()();
-  assert.equal(requested.length, 9, 'all local ground and HDR assets requested');
-  assert.equal(new Set(requested).size, 9, 'assets requested once');
-  assert.ok(messages.length >= 9, 'scene reports asset-loading progress');
+  assert.equal(requested.length, 19, 'all local maps, skies, models and lights requested');
+  assert.equal(new Set(requested).size, 19, 'assets requested once');
+  assert.ok(messages.length >= 19, 'scene reports asset-loading progress');
   assert.deepEqual(errors, [], 'scene construction reports no errors');
   return { view, canvas, rect, resized, errors };
 }
@@ -106,7 +114,7 @@ function checkGeometry(geometry, label) {
   const position = geometry.attributes.position;
   assert.ok(position?.count > 0, `${label}: has vertices`);
   for (const [name, attribute] of Object.entries(geometry.attributes)) {
-    assert.equal(attribute.count, position.count, `${label}: ${name} vertex count`);
+    if (!attribute.isInstancedBufferAttribute) assert.equal(attribute.count, position.count, `${label}: ${name} vertex count`);
     assert.ok(attribute.array.every(Number.isFinite), `${label}: finite ${name}`);
   }
   if (geometry.index) {
@@ -193,7 +201,7 @@ test('real scene builds finite geometry and preserves mirrored glove winding wit
     const a = right.boundingBox, b = left.boundingBox;
     assert.ok(Math.abs(a.min.x + b.max.x) < 1e-6 && Math.abs(a.max.x + b.min.x) < 1e-6, 'hand variants mirror their x bounds');
   }
-  assert.equal(mirrored, 2, 'both gloves swap to authored left-hand geometry');
+  assert.equal(mirrored, 6, 'gloves, forearms and sleeves all swap to the other hand');
   view.setQuality(qualityProfile('high')); view.render();
   const high = sceneBudget(view.scene);
   // Conservative submission counts before frustum culling; shadows and sprite
@@ -203,7 +211,7 @@ test('real scene builds finite geometry and preserves mirrored glove winding wit
   view.setQuality(qualityProfile('eco')); view.render();
   const eco = sceneBudget(view.scene);
   assert.ok(eco.triangles < high.triangles, 'Eco reduces geometry submitted through grass instancing');
-  assert.ok(eco.draws <= high.draws, 'Eco does not add draw submissions');
+  assert.ok(eco.triangles < high.triangles * .9 && eco.draws <= high.draws, 'Eco does not add draw submissions');
   t.diagnostic(JSON.stringify({ uniqueGeometries: geometries.size, meshSubmissions: { high, eco } }));
 });
 
@@ -213,8 +221,8 @@ test('real scene handles all environments, handed batting, delivery effects, res
   const known = checkScene(scene);
   for (const hand of ['right', 'left']) for (const weather of ['clear', 'overcast', 'evening']) for (const pitch of ['hard', 'green', 'dry', 'soft']) {
     view.setEnvironment({ ...DEFAULTS, hand, weather, pitch, age: weather === 'evening' ? 80 : 0, wind: -20 });
-    assert.ok(scene.background?.isTexture && scene.environment?.isTexture);
-    assert.ok(scene.backgroundRotation.toArray().slice(0, 3).every(Number.isFinite));
+    assert.ok(scene.getObjectByName('Sky') && scene.getObjectByName('Trees') && scene.environment?.isTexture);
+    assert.ok(scene.environmentRotation.toArray().slice(0, 3).every(Number.isFinite));
     checkScene(scene, known);
   }
   for (const mode of ['eco', 'high', 'balanced']) {
@@ -271,9 +279,9 @@ test('a set field takes the nets down, puts up the rope and ten fielders, and an
   const { view, errors } = await bootScene();
   const { scene } = view, known = checkScene(scene);
   const named = name => scene.getObjectByName(name);
-  const fielders = ['Fielder torsos', 'Fielder heads', 'Fielder caps', 'Fielder legs', 'Fielder arms'].map(named);
+  const fielders = FIELD.map((_, i) => named(`Fielder ${i + 1}`));
   const nets = scene.children.filter(o => o.name === 'Net panel');
-  assert.ok(nets.length >= 7 && fielders.every(Boolean) && named('Boundary rope'));
+  assert.ok(nets.length >= 6 && fielders.every(Boolean) && named('Boundary rope'));
   view.setEnvironment(DEFAULTS); view.render();
   const practice = sceneBudget(scene);
   assert.ok(!named('Boundary rope').visible && fielders.every(m => !m.visible) && nets.every(m => m.visible), 'the nets are up by default');
@@ -281,7 +289,7 @@ test('a set field takes the nets down, puts up the rope and ten fielders, and an
   // Nearest corner of anything standing in the surrounds to the middle of the ground.
   const nearest = () => {
     scene.updateMatrixWorld(true); let near = Infinity;
-    surrounds.traverse(o => { const at = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!at) return; for (let i = 0; i < at.count; i++) { corner.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld); near = Math.min(near, Math.hypot(corner.x - BOUNDARY.x, corner.z - BOUNDARY.z)); } });
+    surrounds.traverse(o => { const at = o.isMesh && !o.isInstancedMesh && !o.geometry.isInstancedBufferGeometry && o.geometry.attributes.position; if (!at) return; for (let i = 0; i < at.count; i++) { corner.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld); near = Math.min(near, Math.hypot(corner.x - BOUNDARY.x, corner.z - BOUNDARY.z)); } });
     return near;
   };
   assert.ok(surrounds.scale.x === 1 && !shadows.visible);
@@ -291,17 +299,16 @@ test('a set field takes the nets down, puts up the rope and ten fielders, and an
     assert.ok(named('Boundary rope').visible && fielders.every(m => m.visible) && nets.every(m => !m.visible), 'a set field has no nets');
     assert.equal(surrounds.scale.x, SURROUNDS.scale); assert.ok(shadows.visible && shadows.count === FIELD.length);
     assert.ok(nearest() > BOUNDARY.radius + .5, 'nothing stands inside the rope');
-    assert.equal(named('Fielder torsos').count, FIELD.length); assert.equal(named('Fielder legs').count, FIELD.length * 2);
     const d = createDelivery(config, 42); d.p = { x: 0, y: .6, z: -.3 }; d.v = { x: 6 * (hand === 'left' ? -1 : 1), y: 1, z: -18 }; d.hit = true; d.contactTime = d.time; d.bounces = 1; d.contact = { x: 0, y: 0, edge: false, quality: .9 };
     const play = playOut(d, config);
     for (let t = play.start; t < play.t + .5; t += .1) {
       view.updateFielders(fieldersAt(play, t, hand));
       checkScene(scene, known);
     }
-    const torso = new THREE.Matrix4(), where = new THREE.Vector3();
+    const where = new THREE.Vector3();
     for (let i = 0; i < FIELD.length; i++) {
-      named('Fielder torsos').getMatrixAt(i, torso); where.setFromMatrixPosition(torso);
-      assert.ok(Math.hypot(where.x - BOUNDARY.x, where.z - BOUNDARY.z) < BOUNDARY.radius && where.y > 1 && where.y < 1.5, 'each torso stands upright inside the rope');
+      fielders[i].updateMatrixWorld(true); fielders[i].getObjectByName('body').getWorldPosition(where);
+      assert.ok(Math.hypot(where.x - BOUNDARY.x, where.z - BOUNDARY.z) < BOUNDARY.radius && where.y > .6 && where.y < 1.15, 'each torso stands upright inside the rope');
     }
     view.render();
     const field = sceneBudget(scene);

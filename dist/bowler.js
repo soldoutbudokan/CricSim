@@ -72,14 +72,14 @@ function footTrack(back, style) {
   return marks.map(m => [...m, m[0] < 0 ? 0 : curve(DRIFT, m[0])]);
 }
 for (const style of Object.values(STYLES)) style.feet = [footTrack(true, style), footTrack(false, style)];
-const foot = { z: 0, height: 0, pitch: 0, drift: 0, air: 0 };
+const foot = { z: 0, height: 0, pitch: 0, drift: 0, air: 0, off: 0 };
 function sampleFoot(marks, t) {
   let i = 0; while (i < marks.length - 1 && t >= marks[i + 1][0]) i++;
-  const m = marks[i], n = marks[i + 1]; foot.pitch = foot.height = foot.air = 0; foot.z = m[2]; foot.drift = m[4];
+  const m = marks[i], n = marks[i + 1]; foot.pitch = foot.height = foot.air = foot.off = 0; foot.z = m[2]; foot.drift = m[4];
   if (n && t > m[1]) {
     // Swing: the heel is thrown up behind, then the knee comes through and the foot reaches for the next mark.
     const u = clamp((t - m[1]) / (n[0] - m[1])), s = ease(u), up = Math.sin(Math.PI * u ** .72);
-    foot.z = mix(m[2], n[2], u * .35 + s * .65); foot.drift = mix(m[4], n[4], s); foot.height = m[3] * up * up; foot.air = up;
+    foot.z = mix(m[2], n[2], u * .35 + s * .65); foot.drift = mix(m[4], n[4], s); foot.height = m[3] * up * up; foot.air = up; foot.off = u;
     foot.pitch = m[3] * (2.6 * Math.sin(Math.PI * Math.min(1, u * 1.35)) ** 2 - .75 * ease((u - .55) / .3) * (1 - ease((u - .88) / .12)));
   }
   return foot;
@@ -114,7 +114,7 @@ export function createBowler({ ballMaterial, model }) {
     head.rotation.set(-lean * .8 + (idle ? .02 * Math.sin(idleClock * .6) : 0), sign * twist * .7 - counter, sign * roll * .55);
     pelvis.rotation.set(lean * .25, -sign * twist * .45 - counter * .6, 0);
     const drift = away * curve(DRIFT, t);
-    let lift = GROUND + mix(-.012, curve(RISE, t) + .022 * Math.cos(2 * beat + 2.6) * running, moving) + .002 * breath;
+    const stance = GROUND + mix(-.012, curve(RISE, t) + .022 * Math.cos(2 * beat + 2.6) * running, moving) + .002 * breath; let lift = stance;
     for (const leg of legs) {
       const back = leg.side === -sign, T = leg.target, f = sampleFoot(style.feet[back ? 0 : 1], t), floor = figure.ankleHeight + GROUND;
       // The back foot lands turned across the crease and pivots on the ball of the foot as the hips open.
@@ -122,11 +122,15 @@ export function createBowler({ ballMaterial, model }) {
       const width = mix(.125, .075, Math.max(running, action * .6)), pivot = back ? .14 : 0;
       T.x = leg.side * width + away * f.drift - drift - (back ? .14 * Math.sin(yaw) : 0); T.z = f.z - z + pivot * (1 - Math.cos(yaw)); T.y = floor + f.height; T.pitch = f.pitch; T.yaw = yaw; T.roll = 0;
       hip.copy(leg.hip).applyQuaternion(pelvis.quaternion);
-      const dx = T.x - hip.x, dz = T.z - hip.z, reach = leg.thigh + leg.shin - .006, span = Math.sqrt(Math.max(.02, reach ** 2 - dx * dx - dz * dz)), airborne = ease(f.air * 2.2);
+      const dx = T.x - hip.x, dz = T.z - hip.z, reach = leg.thigh + leg.shin - .006, span = Math.sqrt(Math.max(.02, reach ** 2 - dx * dx - dz * dz)), airborne = ease(f.off / .34) * ease(f.air * 2.2);
       // A planted foot left behind rolls onto its toes, as a runner's does, instead of dragging the hips down.
-      const heel = dz < 0 ? clamp(figure.hipHeight + .0 + hip.y - span - T.y, 0, .135) * (1 - airborne) : 0, toes = Math.asin(heel / .15);
+      const heel = clamp(figure.hipHeight + hip.y - span - T.y, 0, .135) * (1 - airborne) * ease(-dz / .22), toes = Math.asin(heel / .15);
       T.y += heel; T.z += .15 * (1 - Math.cos(toes)); T.pitch += toes; T.roll = toes;
-      lift = Math.min(lift, T.y + span - hip.y - figure.hipHeight + airborne * .4);
+      // Past that the toe drags along behind him, so the hips never sink more than a few centimetres.
+      const drop = figure.hipHeight + hip.y + stance - (back ? .08 : .14) - T.y, room = Math.sqrt(Math.max(.02, reach ** 2 - dx * dx - drop * drop)), behind = hip.z - T.z;
+      if (behind > room) T.z = hip.z - room; else if (-behind > room) T.z = hip.z + room;
+      const far = T.z - hip.z, held = Math.sqrt(Math.max(.02, reach ** 2 - dx * dx - far * far));
+      lift = Math.min(lift, T.y + held - hip.y - figure.hipHeight + airborne * .4);
     }
     group.position.set(line + drift, lift, z);
     for (const leg of legs) { leg.target.y -= lift; figure.solveLeg(leg); }

@@ -82,9 +82,9 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   const track = promise => promise.then(asset => { onProgress(`Loading the ground and light · ${++loaded}/${ASSETS}`); return asset; });
   const loadedAssets = await Promise.all([
     ...MAPS.map(url => track(loader.loadAsync(url))),
-    track(hdrLoader.loadAsync('./assets/noon_grass_1k.hdr')),
-    track(hdrLoader.loadAsync('./assets/lythwood_field_1k.hdr')),
-    track(hdrLoader.loadAsync('./assets/evening_field_1k.hdr')),
+    track(hdrLoader.loadAsync('./assets/noon_grass_256.hdr')),
+    track(hdrLoader.loadAsync('./assets/lythwood_field_256.hdr')),
+    track(hdrLoader.loadAsync('./assets/evening_field_256.hdr')),
     track(binaryLoader.loadAsync('./assets/cricketer.bin')),
     track(binaryLoader.loadAsync('./assets/cricketer_far.bin')),
     track(binaryLoader.loadAsync('./assets/kit.bin')),
