@@ -227,9 +227,11 @@ export function stepDelivery(d, config, dt = DT, bat = null, oldBat = bat) {
   // Nets absorb momentum; practice continues regardless of the outcome. In a
   // set field there are no nets around a struck ball.
   if (!open) {
-    if (Math.abs(d.p.x) > 2.87) { d.p.x=Math.sign(d.p.x)*2.87; d.v.x*=-0.12; d.v.z*=0.5; events.push({type:'net'}); }
-    if (d.p.z < -23.7 || d.p.z > 3.2) {d.p.z=clamp(d.p.z,-23.7,3.2);d.v.z*=-0.10;d.v.x*=0.5;events.push({type:'net'});}
-    if (d.p.y>5.75) {d.p.y=5.75;d.v.y*=-0.15;events.push({type:'net'});}
+    // The side and roof nets end with the last posts; past them the bowling end is open as far as the sight screen.
+    const caged = d.p.z > -24;
+    if (caged && Math.abs(d.p.x) > 2.87) { d.p.x=Math.sign(d.p.x)*2.87; d.v.x*=-0.12; d.v.z*=0.5; events.push({type:'net'}); }
+    if (d.p.z < -39.2 || d.p.z > 3.2) {d.p.z=clamp(d.p.z,-39.2,3.2);d.v.z*=-0.10;d.v.x*=0.5;events.push({type:'net'});}
+    if (caged && d.p.y>5.75) {d.p.y=5.75;d.v.y*=-0.15;events.push({type:'net'});}
   }
   if (d.path.length===0 || d.time-d.path.at(-1).t>=1/60) d.path.push({...d.p,t:d.time});
   return events;

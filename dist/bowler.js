@@ -56,8 +56,8 @@ const BOWL_ELBOW = [[1.2, -1.3], [1.56, -1.7], [1.86, -.08], [2.2, 0], [2.55, -.
 // The front arm reaches at the batter from the gather, then is pulled down and tucked against the chest.
 const GUIDE_UPPER = [[1.2, -.5], [1.58, -2.25], [1.86, -2.6], [2.2, -.3, 4], [2.55, .3], [3.25, -.22], [4.4, -.12]];
 const GUIDE_ELBOW = [[1.2, -.9], [1.6, -.55], [1.85, -.16], [2.2, -1.9], [2.6, -1.4], [3.4, -.8], [4.4, -.45]];
-// The strip stands 3 cm proud of the lawn and begins at z = -21.
-const groundHeight = z => .03 * ease((z + 21.15) / .3);
+// Turf level, the same as the ball's.
+const GROUND = .03;
 
 // Foot marks: [land, leave, z, lift of the swing that follows]. Run strides are laid out backwards from the bound.
 function footTrack(back, style) {
@@ -113,10 +113,10 @@ export function createBowler({ ballMaterial, model }) {
     body.rotation.set(lean, -sign * twist + counter, -sign * roll);
     head.rotation.set(-lean * .8 + (idle ? .02 * Math.sin(idleClock * .6) : 0), sign * twist * .7 - counter, sign * roll * .55);
     pelvis.rotation.set(lean * .25, -sign * twist * .45 - counter * .6, 0);
-    const drift = away * curve(DRIFT, t), ground = groundHeight(z);
-    let lift = ground + mix(-.012, curve(RISE, t) + .022 * Math.cos(2 * beat + 2.6) * running, moving) + .002 * breath;
+    const drift = away * curve(DRIFT, t);
+    let lift = GROUND + mix(-.012, curve(RISE, t) + .022 * Math.cos(2 * beat + 2.6) * running, moving) + .002 * breath;
     for (const leg of legs) {
-      const back = leg.side === -sign, T = leg.target, f = sampleFoot(style.feet[back ? 0 : 1], t), floor = figure.ankleHeight + groundHeight(f.z);
+      const back = leg.side === -sign, T = leg.target, f = sampleFoot(style.feet[back ? 0 : 1], t), floor = figure.ankleHeight + GROUND;
       // The back foot lands turned across the crease and pivots on the ball of the foot as the hips open.
       const yaw = back ? -sign * twist * 1.2 * ease((t - 1.3) / .3) * (1 - ease((t - 2.2) / .3)) : leg.side * .06 * (1 - running);
       const width = mix(.125, .075, Math.max(running, action * .6)), pivot = back ? .14 : 0;
@@ -124,7 +124,7 @@ export function createBowler({ ballMaterial, model }) {
       hip.copy(leg.hip).applyQuaternion(pelvis.quaternion);
       const dx = T.x - hip.x, dz = T.z - hip.z, reach = leg.thigh + leg.shin - .006, span = Math.sqrt(Math.max(.02, reach ** 2 - dx * dx - dz * dz)), airborne = ease(f.air * 2.2);
       // A planted foot left behind rolls onto its toes, as a runner's does, instead of dragging the hips down.
-      const heel = dz < 0 ? clamp(figure.hipHeight + ground - .03 + hip.y - span - T.y, 0, .135) * (1 - airborne) : 0, toes = Math.asin(heel / .15);
+      const heel = dz < 0 ? clamp(figure.hipHeight + .0 + hip.y - span - T.y, 0, .135) * (1 - airborne) : 0, toes = Math.asin(heel / .15);
       T.y += heel; T.z += .15 * (1 - Math.cos(toes)); T.pitch += toes; T.roll = toes;
       lift = Math.min(lift, T.y + span - hip.y - figure.hipHeight + airborne * .4);
     }

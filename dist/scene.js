@@ -8,6 +8,8 @@ import { parseCricketer, cricketerMaterial, createFigure } from './cricketer.js'
 import { bladeGeometry, gloveGeometry, paddedPanel, createGloveMaterial } from './equipment.js';
 import { batBasis, random } from './physics.js';
 import { CONTACT_Z } from './bat-control.js';
+import { createGround, GROUND_MAPS } from './ground.js';
+import { createBackdrop, BACKDROP_MAPS } from './backdrop.js';
 import { BATTING_VIEW, batterMotion, battingFov } from './batter-motion.js';
 import { BOUNDARY, FIELD, SURROUNDS } from './fielding.js';
 
@@ -74,15 +76,10 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .88;
   const maxAniso = renderer.capabilities.getMaxAnisotropy(), gl = renderer.getContext();
   const loader = new THREE.TextureLoader(), hdrLoader = new HDRLoader(), binaryLoader = new THREE.FileLoader().setResponseType('arraybuffer');
-  let loaded = 0; const ASSETS = 11;
+  let loaded = 0; const MAPS = [...GROUND_MAPS, ...BACKDROP_MAPS], ASSETS = MAPS.length + 5;
   const track = promise => promise.then(asset => { onProgress(`Loading the ground and light · ${++loaded}/${ASSETS}`); return asset; });
   const loadedAssets = await Promise.all([
-    track(loader.loadAsync('./assets/sparse_grass_diff_1k.jpg')),
-    track(loader.loadAsync('./assets/sparse_grass_nor_gl_1k.jpg')),
-    track(loader.loadAsync('./assets/sparse_grass_rough_1k.jpg')),
-    track(loader.loadAsync('./assets/dirt_diff_1k.jpg')),
-    track(loader.loadAsync('./assets/dirt_nor_gl_1k.jpg')),
-    track(loader.loadAsync('./assets/dirt_rough_1k.jpg')),
+    ...MAPS.map(url => track(loader.loadAsync(url))),
     track(hdrLoader.loadAsync('./assets/noon_grass_1k.hdr')),
     track(hdrLoader.loadAsync('./assets/lythwood_field_1k.hdr')),
     track(hdrLoader.loadAsync('./assets/evening_field_1k.hdr')),
@@ -90,16 +87,14 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     track(binaryLoader.loadAsync('./assets/cricketer_far.bin')),
   ]);
   onProgress('Weaving the nets…');
-  const [turfColor, turfNormal, turfRoughness, earthColor, earthNormal, earthRoughness, daylight, overcastLight, eveningLight, bowlerData, fielderData] = loadedAssets;
-  for (const tex of [turfColor, earthColor]) tex.colorSpace = THREE.SRGBColorSpace;
-  for (const tex of loadedAssets.slice(0, 6)) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = Math.min(16, maxAniso); }
+  const groundMaps = loadedAssets.slice(0, GROUND_MAPS.length), backdropMaps = loadedAssets.slice(GROUND_MAPS.length, MAPS.length), [daylight, overcastLight, eveningLight, bowlerData, fielderData] = loadedAssets.slice(MAPS.length);
   for (const hdr of [daylight, overcastLight, eveningLight]) hdr.mapping = THREE.EquirectangularReflectionMapping;
   // Azimuth of the photographed sun in each HDR (measured offline from the brightest texel).
   const HDR_SUN_AZIMUTH = { clear: -71.2, overcast: 133.4, evening: 37.8 };
 
   const rng = random(478293);
   const scene = new THREE.Scene();
-  scene.background = daylight; scene.environment = daylight; scene.environmentIntensity = .7; scene.backgroundIntensity = 1;
+  scene.environment = daylight; scene.environmentIntensity = .7;
   scene.fog = new THREE.Fog('#b9c7b4', 60, 420);
   const camera = new THREE.PerspectiveCamera(BATTING_VIEW.fov, 1, 0.035, 400);
   const cameraBase = new THREE.Vector3().copy(BATTING_VIEW.eye); camera.position.copy(cameraBase); camera.lookAt(BATTING_VIEW.look.x, BATTING_VIEW.look.y, BATTING_VIEW.look.z);
@@ -133,83 +128,18 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   }
   const noiseOn = (x, w, h, n, rgba, size = 1) => { for (let i = 0; i < n; i++) { x.fillStyle = rgba(); x.fillRect(rng() * w, rng() * h, size + rng() * size, size + rng() * size); } };
 
-  // Net: one knotted 45 mm cell. Twine on the left and top edges, knot blobs at the corners.
-  function netTexture() {
-    const draw = (x, colored) => {
-      const cord = (w, style, off = 0) => { x.strokeStyle = style; x.lineWidth = w; x.lineCap = 'round'; for (const [ax, ay, bx, by] of [[4 + off, -6, 4 + off, 134], [-6, 4 + off, 134, 4 + off]]) { x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); } };
-      if (colored) { cord(8, '#12261a'); cord(6, '#2f5a3e'); cord(1.6, '#4d7d5a', -1.6); x.strokeStyle = '#1a3424'; x.lineWidth = 1.2; for (let i = -4; i < 134; i += 7) { x.beginPath(); x.moveTo(1, i); x.lineTo(7, i + 4); x.stroke(); x.beginPath(); x.moveTo(i, 1); x.lineTo(i + 4, 7); x.stroke(); } }
-      else cord(7.5, '#ffffff');
-      for (const [kx, ky] of [[4, 4], [4, 132], [132, 4], [132, 132]]) { x.fillStyle = colored ? '#254a33' : '#ffffff'; x.beginPath(); x.ellipse(kx, ky, 6.5, 6.5, 0, 0, TAU); x.fill(); if (colored) { x.fillStyle = '#3d6c4b'; x.beginPath(); x.ellipse(kx - 1.5, ky - 1.5, 2.5, 2.5, 0, 0, TAU); x.fill(); } }
-    };
-    const col = makeCanvas(128, 128), msk = makeCanvas(128, 128); const cx = col.getContext('2d'); cx.fillStyle = '#26492f'; cx.fillRect(0, 0, 128, 128); draw(cx, true); draw(msk.getContext('2d'), false);
-    return maskedTexture(col, msk);
-  }
-  // Woven windbreak skirt: mid green with a fine horizontal weave, so the shaded side stays readable.
+  // Shade-cloth skirt: dark green knitted polyethylene, sun-faded toward the top, splashed with
+  // dried mud along the bottom and scuffed where balls have hit it. One tile covers four metres.
   function skirtTexture() {
-    const c = makeCanvas(256, 64), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#2e5a44'); g.addColorStop(.12, '#35664d'); g.addColorStop(1, '#264c39'); x.fillStyle = g; x.fillRect(0, 0, 256, 64);
-    x.fillStyle = '#3f7658'; x.fillRect(0, 0, 256, 4); x.fillStyle = '#1a3326'; x.fillRect(0, 4, 256, 1.5);
-    for (let y = 6; y < 64; y += 2) { x.fillStyle = `rgba(0,0,0,${.06 + rng() * .04})`; x.fillRect(0, y, 256, 1); }
-    noiseOn(x, 256, 64, 900, () => `rgba(${120 + rng() * 60},${130 + rng() * 40},${100 + rng() * 40},${.04 + rng() * .08})`, 1.5);
+    const W = 1024, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f4a3d'); g.addColorStop(.35, '#294237'); g.addColorStop(1, '#23382f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 46; i++) { const w = 20 + rng() * 120, sx = rng() * W; const f = x.createLinearGradient(sx, 0, sx + w, 0), a = .03 + rng() * .06, tone = rng() < .5 ? '150,165,150' : '8,16,12'; f.addColorStop(0, `rgba(${tone},0)`); f.addColorStop(.5, `rgba(${tone},${a})`); f.addColorStop(1, `rgba(${tone},0)`); x.fillStyle = f; x.fillRect(sx, 0, w, H); }
+    for (let i = 0; i < 1500; i++) { const y = H - Math.pow(rng(), 2.6) * H * .5, r = .5 + rng() * 1.8; x.fillStyle = `rgba(${128 + rng() * 30},${112 + rng() * 24},${82 + rng() * 20},${.05 + rng() * .20})`; x.fillRect(rng() * W, y, r * (1 + rng() * 3), r); }
+    const mud = x.createLinearGradient(0, H * .72, 0, H); mud.addColorStop(0, 'rgba(120,104,74,0)'); mud.addColorStop(1, 'rgba(112,98,68,.38)'); x.fillStyle = mud; x.fillRect(0, H * .72, W, H * .28);
+    for (let i = 0; i < 16; i++) { const px = rng() * W, py = H * (.2 + rng() * .7), pr = 5 + rng() * 5, d = x.createRadialGradient(px, py, 0, px, py, pr); d.addColorStop(0, `rgba(150,96,76,${.10 + rng() * .16})`); d.addColorStop(1, 'rgba(150,96,76,0)'); x.fillStyle = d; x.fillRect(px - pr, py - pr, pr * 2, pr * 2); }
+    for (let y = 0; y < H; y += 2) { x.fillStyle = `rgba(0,0,0,${.05 + rng() * .05})`; x.fillRect(0, y, W, 1); }
+    x.fillStyle = 'rgba(16,28,22,.75)'; x.fillRect(0, 7, W, 1.5); x.fillStyle = 'rgba(190,205,190,.16)'; x.fillRect(0, 0, W, 6);
     return texOf(c, { srgb: true });
-  }
-  // Grass tuft: 34 fine blades, tall to short, a fifth of them straw; colour on one canvas, coverage on another.
-  function tuftTexture() {
-    const blades = []; for (let i = 0; i < 34; i++) blades.push({ x0: 128 + (rng() - .5) * 120, lean: (rng() - .5) * 110, h: 90 + rng() * 150, w: 2.5 + rng() * 2.5, tone: rng(), dry: rng() < .22 });
-    blades.sort((a, b) => b.h - a.h);
-    const draw = (x, colored) => { for (const b of blades) {
-      const top = 256 - b.h, tipX = b.x0 + b.lean, midX = b.x0 + b.lean * .35;
-      if (colored) { const g = x.createLinearGradient(0, 256, 0, top); if (b.dry) { g.addColorStop(0, 'rgb(96,104,52)'); g.addColorStop(1, `rgb(${178 + b.tone * 30},${168 + b.tone * 20},104)`); } else { g.addColorStop(0, `rgb(${58 + b.tone * 14},${84 + b.tone * 16},30)`); g.addColorStop(.6, `rgb(${92 + b.tone * 26},${128 + b.tone * 24},50)`); g.addColorStop(1, `rgb(${136 + b.tone * 30},${160 + b.tone * 24},76)`); } x.fillStyle = g; } else x.fillStyle = '#fff';
-      x.beginPath(); x.moveTo(b.x0 - b.w / 2, 258); x.quadraticCurveTo(midX - b.w * .3, 256 - b.h * .5, tipX, top); x.quadraticCurveTo(midX + b.w * .3, 256 - b.h * .5, b.x0 + b.w / 2, 258); x.closePath(); x.fill(); } };
-    const col = makeCanvas(256, 256), msk = makeCanvas(256, 256); const cx = col.getContext('2d'); cx.fillStyle = '#6a8a3c'; cx.fillRect(0, 0, 256, 256); draw(cx, true); draw(msk.getContext('2d'), false);
-    return maskedTexture(col, msk, { clampEdge: true });
-  }
-  // Large-scale lawn mottle x mowing stripes, sampled by world position in the lawn shader.
-  function mottleTexture() {
-    const c = makeCanvas(256, 256), x = c.getContext('2d'); x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 70; i++) { const r = 20 + rng() * 60, px = rng() * 256, py = rng() * 256; const gg = x.createRadialGradient(px, py, 0, px, py, r); const dark = rng() < .55; gg.addColorStop(0, dark ? `rgba(120,120,120,${.25 + rng() * .3})` : `rgba(255,255,255,${.2 + rng() * .3})`); gg.addColorStop(1, 'rgba(128,128,128,0)'); x.fillStyle = gg; x.fillRect(px - r, py - r, r * 2, r * 2); }
-    for (let i = 0; i < 25; i++) { x.fillStyle = i % 2 ? 'rgba(0,0,0,0.11)' : 'rgba(255,255,255,0.05)'; x.fillRect(i * 10.24, 0, 10.24, 256); }
-    x.fillStyle = 'rgba(0,0,0,0.07)'; for (let i = 0; i < 25; i++) x.fillRect(i * 10.24 - 1, 0, 2, 256);
-    const t = texOf(c); return t;
-  }
-  // Pitch wear layer blended over the dirt map, 512 x 2048 (6 mm across, 12 mm along; soft marks are sized and
-  // rotated in metres so scuffs stay oval): a thin wash that leaves the soil grain showing, grassy edges, soft roller
-  // bands, grain speckle, a worn good-length band, crease scuffs and footmarks, then per type a live grass cover
-  // (green), bleached crust and a crack network (dry) or damp blotches and deep footholes (soft).
-  const pitchTextures = new Map();
-  function pitchTexture(kind) {
-    if (pitchTextures.has(kind)) return pitchTextures.get(kind);
-    const W = 512, H = 2048, c = makeCanvas(W, H), x = c.getContext('2d'), green = kind === 'green', dry = kind === 'dry', damp = kind === 'soft';
-    const py = z => H * (z + 21) / 24, px = xx => W / 2 + xx * W / 3.05;
-    x.fillStyle = damp ? 'rgba(92,88,66,0.48)' : dry ? 'rgba(190,170,128,0.4)' : green ? 'rgba(116,134,78,0.36)' : 'rgba(182,166,124,0.36)'; x.fillRect(0, 0, W, H);
-    for (const side of [0, 1]) { const e = W * (green ? .26 : .2), g = x.createLinearGradient(side ? W : 0, 0, side ? W - e : e, 0); g.addColorStop(0, `rgba(98,118,62,${green ? .6 : dry ? .36 : .46})`); g.addColorStop(.35, 'rgba(116,128,74,0.18)'); g.addColorStop(1, 'rgba(116,128,74,0)'); x.fillStyle = g; x.fillRect(side ? W - e : 0, 0, e, H); }
-    for (let i = 0; i < 6; i++) { const x0 = i * W / 6, w = W / 6, g = x.createLinearGradient(x0, 0, x0 + w, 0), a = (i % 2 ? .045 : .03) * (green ? 1.6 : 1), col = i % 2 ? '0,0,0' : '255,248,230'; g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.3, `rgba(${col},${a})`); g.addColorStop(.7, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(x0, 0, w, H); }
-    const soft = (cx, cy, rx, ry, rot, col, a) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); x.save(); x.translate(cx, cy); x.scale(W / 3.05, H / 24); x.rotate(rot); x.scale(rx, ry); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
-    if (green) { // live grass: short green blades everywhere, thinning where the ball and the feet wear it
-      for (let i = 0; i < 26000; i++) { const u = rng(), v = rng(), z = v * 24 - 21, worn = Math.max(Math.exp(-(((z + 4.8) / 2.6) ** 2)) * .55, Math.exp(-(((z - .5) / 1.3) ** 2)) * .7, Math.exp(-(((z + 17.4) / 1.5) ** 2)) * .7) * (1 - Math.abs(u - .5) * 1.6); if (rng() < worn) continue; const t = rng(); x.fillStyle = `rgba(${62 + t * 50},${96 + t * 48},${34 + t * 22},${.16 + rng() * .24})`; x.fillRect(u * W, v * H, 1 + rng() * 1.5, 1 + rng() * 2); }
-    }
-    for (let i = 0; i < 9000; i++) { const u = rng(), edge = Math.pow(Math.abs(u - .5) * 2, 2); if (rng() > .3 + edge * .7) continue; const light = rng() < (dry ? .8 : damp ? .3 : .55); x.fillStyle = light ? `rgba(${196 + rng() * 30},${180 + rng() * 26},${130 + rng() * 20},${.08 + rng() * .12})` : `rgba(${80 + rng() * 30},${96 + rng() * 30},52,${.08 + rng() * .14})`; x.fillRect(u * W, rng() * H, 1 + rng() * 2, 1 + rng()); }
-    if (damp) for (let i = 0; i < 26; i++) soft(px((rng() - .5) * 2.4), py(-20 + rng() * 22), .25 + rng() * .4, .4 + rng() * .8, rng() * 3, 'rgba(70,58,42,A)', .14 + rng() * .14);
-    const mark = damp ? 1.35 : dry ? 1.2 : 1;
-    soft(px(0), py(-4.8), 1.13, 3.05, 0, dry ? 'rgba(200,178,132,A)' : 'rgba(112,92,60,A)', green ? .3 : .18); soft(px(0.15), py(-16.4), .5, 1.4, 0, 'rgba(112,92,60,A)', .14 * mark);
-    for (let i = 0; i < 46; i++) soft(px((rng() - .5) * 1.3), py(0.55 + (rng() - .5) * 2.4), .04 + rng() * .06, .07 + rng() * .1, rng() * 3, 'rgba(96,78,48,A)', (.12 + rng() * .16) * mark);
-    for (let i = 0; i < 30; i++) soft(px((rng() - .5) * 1.1), py(-17.2 + (rng() - .5) * 2.2), .035 + rng() * .05, .06 + rng() * .09, rng() * 3, 'rgba(96,78,48,A)', (.14 + rng() * .16) * mark);
-    for (let i = 0; i < 9; i++) { const side = i % 2 ? 1 : -1; soft(px(side * (0.25 + rng() * .3) + .35), py(-16.2 + i * .22 + rng() * .1), .05 + rng() * .02, .12 + rng() * .03, .3, damp ? 'rgba(66,52,34,A)' : 'rgba(90,72,44,A)', .28 * mark); }
-    if (dry) { // polygonal crack network, densest on the good length and at the crease ends; a light lip beside each crack
-      for (let i = 0; i < 260; i++) {
-        const z = rng() < .55 ? -4.8 + (rng() - .5) * 7 : -21 + rng() * 24; let cx = px((rng() - .5) * 2.7), cy = py(z), a = rng() * TAU; const path = [[cx, cy]];
-        for (let j = 0, n = 6 + rng() * 8; j < n; j++) { a += (rng() < .5 ? -1 : 1) * (.5 + rng() * .9); const l = .025 + rng() * .045; cx += Math.cos(a) * l * W / 3.05; cy += Math.sin(a) * l * H / 24; path.push([cx, cy]); }
-        for (const [dx, dy, style, lw] of [[1, 1, 'rgba(240,226,190,0.14)', .8], [0, 0, `rgba(84,68,44,${.28 + rng() * .2})`, .6 + rng() * .4]]) { x.strokeStyle = style; x.lineWidth = lw; x.beginPath(); path.forEach(([ax, ay], k) => k ? x.lineTo(ax + dx, ay + dy) : x.moveTo(ax + dx, ay + dy)); x.stroke(); }
-      }
-      noiseOn(x, W, H, 2600, () => `rgba(${220 + rng() * 30},${204 + rng() * 26},${160 + rng() * 20},${.12 + rng() * .16})`, 1.5);
-    }
-    if (damp) noiseOn(x, W, H, 2200, () => `rgba(70,62,44,${.05 + rng() * .1})`, 1.5);
-    const t = texOf(c, { srgb: true, clampEdge: true, aniso: 16 }); pitchTextures.set(kind, t); return t;
-  }
-  function chalkTexture() {
-    const col = makeCanvas(128, 16), msk = makeCanvas(128, 16); const cx = col.getContext('2d'), mx = msk.getContext('2d'); cx.fillStyle = '#f4f1e4'; cx.fillRect(0, 0, 128, 16);
-    noiseOn(cx, 128, 16, 140, () => `rgba(190,182,160,${.1 + rng() * .25})`, 1); mx.fillStyle = '#fff';
-    for (let i = 0; i < 128; i++) { const top = 3 + (rng() - .5) * 2.4, bottom = 13 + (rng() - .5) * 2.4; if (rng() < .04) continue; mx.fillRect(i, top, 1, bottom - top); }
-    return maskedTexture(col, msk);
   }
   // Willow: left half = face (grain, sticker, ball marks, toe guard), right half = back (spine stain).
   function willowTextures() {
@@ -300,57 +230,30 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     x.lineWidth = 4; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + 28, 64 - 14); x.stroke(); x.beginPath(); x.moveTo(64, 64); x.lineTo(64 - 6, 64 - 38); x.stroke();
     return texOf(c, { srgb: true, clampEdge: true });
   }
-  // ---------------------------------------------------------------- lawn
-  const mottle = mottleTexture();
-  for (const tex of [turfColor, turfNormal, turfRoughness]) tex.repeat.set(410, 410);
-  const groundMat = new THREE.MeshStandardMaterial({ map: turfColor, normalMap: turfNormal, normalScale: new THREE.Vector2(.4, .4), roughnessMap: turfRoughness, color: '#ffffff', roughness: 1 });
-  // The sparse-grass photo is mostly soil: keep its luminance detail but remap it to mown-lawn greens (linear).
-  groundMat.onBeforeCompile = shader => {
-    shader.uniforms.mottleMap = { value: mottle };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMottle;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMottle = (modelMatrix * vec4(transformed, 1.0)).xz * 0.0166;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mottleMap;\nvarying vec2 vMottle;').replace('#include <map_fragment>', `#include <map_fragment>
-float lum = dot(sampledDiffuseColor.rgb, vec3(.2126, .7152, .0722));
-vec3 lawn = mix(vec3(.024, .052, .013), vec3(.105, .17, .05), smoothstep(.02, .16, lum));
-lawn = mix(lawn, sampledDiffuseColor.rgb * vec3(1.0, 1.1, .7), .15);
-diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
-  };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), groundMat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-
-  // ---------------------------------------------------------------- pitch strips, chalk
-  for (const tex of [earthColor, earthNormal, earthRoughness]) tex.repeat.set(1.525, 12);
-  const wearUniform = { value: pitchTexture('hard') };
-  const pitchMat = new THREE.MeshPhysicalMaterial({ map: earthColor, normalMap: earthNormal, normalScale: new THREE.Vector2(.3, .3), roughnessMap: earthRoughness, color: '#d6cba6', roughness: 1, clearcoat: 0, clearcoatRoughness: .5 });
-  pitchMat.onBeforeCompile = shader => {
-    shader.uniforms.wearMap = wearUniform;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvWear = uv;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D wearMap;\nvarying vec2 vWear;').replace('#include <map_fragment>', '#include <map_fragment>\nvec4 wearTexel = texture2D(wearMap, vWear);\ndiffuseColor.rgb = mix(diffuseColor.rgb, wearTexel.rgb, wearTexel.a);');
-  };
+  // ---------------------------------------------------------------- ground
   const PITCH_TOP = 0.03;
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 24), pitchMat); pitch.rotation.x = -Math.PI / 2; pitch.position.set(0, PITCH_TOP, -9); pitch.receiveShadow = true; scene.add(pitch);
-  const sideMat = new THREE.MeshStandardMaterial({ map: earthColor, normalMap: earthNormal, normalScale: new THREE.Vector2(.1, .1), roughnessMap: earthRoughness, color: '#c2b38c', roughness: 1 });
-  const pitchEdge = new THREE.Mesh(new THREE.BoxGeometry(3.05, PITCH_TOP, 24), sideMat); pitchEdge.position.set(0, PITCH_TOP / 2 - .003, -9); pitchEdge.receiveShadow = true; scene.add(pitchEdge);
-  // Neighbour lanes share the pitch material (default 0..1 uvs line the wear map up with their creases).
-  const sideStrips = new THREE.Mesh(mergeGeometries([-6.4, 6.4].map(x => ({ g: new THREE.PlaneGeometry(3.05, 24), m: mat4(x, PITCH_TOP - .002, -9, -Math.PI / 2) }))), pitchMat); sideStrips.receiveShadow = true; scene.add(sideStrips);
-  const chalkMat = new THREE.MeshStandardMaterial({ map: chalkTexture(), color: '#ffffff', roughness: .95, alphaTest: .3, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const chalkParts = [];
-  const chalkLine = (x, z, w, d, ry) => chalkParts.push({ g: new THREE.PlaneGeometry(w, d), m: mat4(x, PITCH_TOP + .004, z, -Math.PI / 2, 0, ry), uv: [w / .8, 1] });
-  for (const x of [0, -6.4, 6.4]) { for (const z of [0, -17.68]) chalkLine(x, z, 3.7, .05, 0); for (const z of [1.22, -18.9]) { chalkLine(x, z, 2.64, .05, 0); for (const side of [-1, 1]) chalkLine(x + side * 1.32, z + (z < 0 ? .4 : -.4), 2.8, .05, Math.PI / 2); } }
-  const chalk = new THREE.Mesh(mergeGeometries(chalkParts), chalkMat); scene.add(chalk);
+  const ground = createGround(groundMaps, { top: PITCH_TOP, anisotropy: Math.min(16, maxAniso) }); scene.add(ground.mesh);
 
   // ---------------------------------------------------------------- nets
-  const netMat = new THREE.MeshStandardMaterial({ map: netTexture(), color: '#ffffff', roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  // A net is a single sheet. Separate front/back submissions add needless
-  // draw calls and state changes for these flat panels.
-  netMat.forceSinglePass = true;
+  // The mesh is drawn analytically: 50 mm squares of 3 mm twine whose coverage is integrated over each
+  // pixel, so near cords are crisp and far panels settle to an even veil with no moire and no shimmer.
+  const netMat = new THREE.MeshStandardMaterial({ color: '#1d2b24', roughness: .9, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: .6 });
   const windUniform = { value: 0 }, timeUniform = { value: 0 };
   netMat.onBeforeCompile = shader => {
     shader.uniforms.uWind = windUniform; shader.uniforms.uTime = timeUniform;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;\nattribute float aSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uWind * aSway * sin(uTime * 1.9 + position.x * 0.45 + position.y * 0.7);');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;\nattribute float aSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uWind * aSway * sin(uTime * 1.9 + position.x * 0.45 + position.y * 0.7);\nvCell = uv;').replace('#include <common>', '#include <common>\nvarying vec2 vCell;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vCell;
+float cord(float x, float w) { float px = max(fwidth(x), 1e-5), draw = max(w, min(px, .5)), d = abs(fract(x + .5) - .5); float c = clamp((draw * .5 - d) / px + .5, 0., 1.) * (w / draw); return mix(c, w, clamp(px * 2.2 - 1., 0., 1.)); }`)
+      .replace('#include <map_fragment>', `float cx = cord(vCell.x, .060), cy = cord(vCell.y, .060); vec2 cellPx = fwidth(vCell);
+vec2 toKnot = abs(fract(vCell + .5) - .5); float knot = (1. - smoothstep(.055, .055 + max(cellPx.x, cellPx.y), length(toKnot))) * (1. - smoothstep(.12, .3, max(cellPx.x, cellPx.y)));
+diffuseColor.a = max(1. - (1. - cx) * (1. - cy), knot); if (diffuseColor.a < .004) discard;
+float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 62.8); diffuseColor.rgb *= mix(1., mix(.62, 1.5, twist), 1. - smoothstep(.02, .06, max(cellPx.x, cellPx.y)));`);
   };
   // aSway weights the wind flutter 0-1 across a panel; the uvs are tiled per net cell, so they cannot.
   const netPanel = (w, h, segsW, segsH, sag, sway = (u, v) => v) => {
     const g = new THREE.PlaneGeometry(w, h, segsW, segsH), pos = g.attributes.position, uvs = g.attributes.uv, aSway = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), u = x / w + .5, v = y / h + .5; const s = sag(u, v); aSway[i] = sway(u, v); pos.setXYZ(i, x + s[0], y + s[1], s[2]); uvs.setXY(i, uvs.getX(i) * w / .045, uvs.getY(i) * h / .045); }
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), u = x / w + .5, v = y / h + .5; const s = sag(u, v); aSway[i] = sway(u, v); pos.setXYZ(i, x + s[0], y + s[1], s[2]); uvs.setXY(i, uvs.getX(i) * w / .05, uvs.getY(i) * h / .05); }
     g.setAttribute('aSway', new THREE.BufferAttribute(aSway, 1)); g.computeVertexNormals(); return g;
   };
   const bayFrac = (u, len, bay) => { const b = u * len / bay; return b - Math.floor(b); };
@@ -362,7 +265,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   }, (u, v) => Math.sin(Math.PI * bayFrac(u, 28, 7)) * Math.sin(Math.PI * v));
   for (const x of [-9.6, -3.1, 3.1, 9.6]) addNet(sideGeo, x, 2.9, -10, Math.PI / 2);
   const endGeo = netPanel(19.2, 5.8, 20, 6, (u, v) => { const xx = (u - .5) * 19.2; const f = xx < -3.1 ? (xx + 9.6) / 6.5 : xx < 3.1 ? (xx + 3.1) / 6.2 : (xx - 3.1) / 6.5; return [0, -0.07 * Math.sin(Math.PI * f) * v, 0]; });
-  addNet(endGeo, 0, 2.9, -24, 0); addNet(endGeo, 0, 2.9, 3.6, 0);
+  addNet(endGeo, 0, 2.9, 3.6, 0);
   const roofGeo = netPanel(19.2, 28, 20, 28, (u, v) => { const xx = (u - .5) * 19.2; const f = xx < -3.1 ? (xx + 9.6) / 6.5 : xx < 3.1 ? (xx + 3.1) / 6.2 : (xx - 3.1) / 6.5; return [0, 0, 0.14 * Math.sin(Math.PI * f) * Math.sin(Math.PI * bayFrac(v, 28, 7))]; }, (u, v) => .5 * Math.sin(Math.PI * bayFrac(v, 28, 7)));
   const roofNet = addNet(roofGeo, 0, 5.8, -10, 0, Math.PI / 2); void roofNet;
   // Windbreak fabric hangs between tied supports. The hems follow the same
@@ -378,7 +281,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     const g = new THREE.PlaneGeometry(w, 1, Math.ceil(w * 6), 8), p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) {
       const v = skirtPoint(uv.getX(i), uv.getY(i), w); p.setXYZ(i, v.x, v.y, v.z);
-      uv.setX(i, uv.getX(i) * w / 2);
+      uv.setX(i, uv.getX(i) * w / 4);
     }
     g.computeVertexNormals(); skirtParts.push({ g, m: transform });
     for (const v of [.035, .975]) {
@@ -387,9 +290,8 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     }
   };
   for (const x of [-9.6, -3.1, 3.1, 9.6]) drapedSkirt(28, mat4(x + Math.sign(x) * .012, .015, -10, 0, Math.PI / 2));
-  drapedSkirt(19.2, mat4(0, .015, -24.02));
   const skirt = new THREE.Mesh(mergeGeometries(skirtParts), skirtMat); skirt.receiveShadow = true; scene.add(skirt);
-  const hems = new THREE.Mesh(mergeGeometries(hemParts), new THREE.MeshStandardMaterial({ color: '#244833', roughness: .95 })); hems.receiveShadow = true; scene.add(hems);
+  const hems = new THREE.Mesh(mergeGeometries(hemParts), new THREE.MeshStandardMaterial({ color: '#1c2f26', roughness: .95 })); hems.receiveShadow = true; scene.add(hems);
   // Galvanised tube has irregular zinc bloom and broad, restrained reflections.
   const zinc = makeCanvas(128, 128), zx = zinc.getContext('2d'); zx.fillStyle = '#a5aaa5'; zx.fillRect(0, 0, 128, 128);
   noiseOn(zx, 128, 128, 950, () => `rgba(232,236,230,${.05 + rng() * .14})`, 2);
@@ -417,18 +319,29 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   const netTies = new THREE.Mesh(mergeGeometries(ties), new THREE.MeshStandardMaterial({ color: '#24392a', roughness: .95 })); scene.add(netTies);
 
   // ---------------------------------------------------------------- grass tufts
-  const tuftGeo = mergeGeometries([{ g: new THREE.PlaneGeometry(.4, .28, 1, 3), m: mat4(0, .14, 0) }, { g: new THREE.PlaneGeometry(.4, .28, 1, 3), m: mat4(0, .14, 0, 0, Math.PI / 2) }]);
-  const tuftMat = new THREE.MeshStandardMaterial({ map: tuftTexture(), roughness: 1, side: THREE.DoubleSide, alphaTest: .3, alphaToCoverage: true });
+  // Each clump is nine modelled blades, bent and tapering, lit as one soft mass.
+  const tuftGeo = (() => {
+    const pos = [], nor = [], uv = [], col = [], index = [], low = new THREE.Color('#2c3f14'), high = new THREE.Color('#7d9440'), straw = new THREE.Color('#a99c5c'), tone = new THREE.Color();
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + rng() * .8, r = .012 + rng() * .05, h = .09 + rng() * .15, lean = h * (.25 + rng() * .75), w = .0028 + rng() * .0022, face = a + (rng() - .5) * 1.6, dry = rng() < .2, base = pos.length / 3;
+      for (let k = 0; k < 4; k++) { const t = k / 3, bend = lean * t * t, half = w * (1 - t * .92), cx = Math.cos(a) * (r + bend), cz = Math.sin(a) * (r + bend), y = h * (t - .18 * t * t);
+        tone.copy(low).lerp(dry ? straw : high, Math.min(1, t * 1.25));
+        for (const side of k === 3 ? [0] : [-1, 1]) { pos.push(cx - Math.sin(face) * half * side, y, cz + Math.cos(face) * half * side); nor.push(Math.cos(a) * .35, .94, Math.sin(a) * .35); uv.push((side + 1) / 2, t); col.push(tone.r, tone.g, tone.b); } }
+      index.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 5, base + 2, base + 5, base + 4, base + 4, base + 5, base + 6);
+    }
+    const g = new THREE.BufferGeometry(); g.setIndex(index); for (const [name, data, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, n)); return g;
+  })();
+  const tuftMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide, envMapIntensity: .6 });
   tuftMat.onBeforeCompile = shader => {
     shader.uniforms.uWind = windUniform; shader.uniforms.uTime = timeUniform;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += (0.02 + uWind * 0.6) * uv.y * uv.y * sin(uTime * 1.7 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.35);');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += (0.012 + uWind * 0.5) * uv.y * uv.y * sin(uTime * 1.7 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.35);');
   };
   // Long grass only where the mower cannot reach: tight to both faces of every skirt, then sparse rough outside the nets.
   const TUFTS = 1900, tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS); tufts.receiveShadow = true;
   const tuftTip = new THREE.Color('#ffffff'); n = 0;
   const tuft = (x, z, s) => { if (n >= TUFTS) return; dummy.position.set(x, 0, z); dummy.rotation.set(0, rng() * TAU, 0); dummy.scale.set(s, s * (.75 + rng() * .5), s); dummy.updateMatrix(); tufts.setMatrixAt(n, dummy.matrix); tufts.setColorAt(n, _c1.set('#dfe6c8').lerp(tuftTip, rng())); n++; };
   for (const nx of [-9.6, -3.1, 3.1, 9.6]) for (const face of [-1, 1]) for (let z = -23.9; z < 3.5; z += .1 + rng() * .22) tuft(nx + face * (.04 + rng() * rng() * .3), z, .45 + rng() * .45);
-  for (const nz of [-24, 3.6]) for (const face of [-1, 1]) { if (nz > 0 && face < 0) continue; for (let x = -9.5; x < 9.5; x += .12 + rng() * .25) tuft(x, nz + face * (.05 + rng() * rng() * .3), .45 + rng() * .4); }
+  for (const nz of [3.6]) for (const face of [-1, 1]) { if (face < 0) continue; for (let x = -9.5; x < 9.5; x += .12 + rng() * .25) tuft(x, nz + face * (.05 + rng() * rng() * .3), .45 + rng() * .4); }
   while (n < TUFTS) { const cx = (rng() - .5) * 70, cz = -44 + rng() * 60; if (Math.abs(cx) < 10.2 && cz > -24.6 && cz < 4.2) continue; for (let j = 0; j < 5; j++) tuft(cx + (rng() - .5) * .8, cz + (rng() - .5) * .8, .4 + rng() * .5); }
   // Interleave all lanes before applying density, so lower settings thin grass
   // evenly instead of removing the right-hand lane and distant rough first.
@@ -444,6 +357,7 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   // One group, so a set field can move it all out beyond the rope at once. The benches
   // and the kit in the lanes are separate: they go away with the nets.
   const surrounds = new THREE.Group(); surrounds.name = 'Surrounds'; scene.add(surrounds);
+  const backdrop = createBackdrop(backdropMaps, { anisotropy: maxAniso, time: timeUniform }); scene.add(backdrop.sky); surrounds.add(backdrop.group);
   const boards = weatherboardTextures(), slates = slateTextures();
   const creamMat = new THREE.MeshStandardMaterial({ color: '#efebdd', roughness: .85, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
   const slateMat = new THREE.MeshStandardMaterial({ color: '#3a5648', roughness: .8, map: slates.map, bumpMap: slates.bump, bumpScale: .02 });
@@ -501,7 +415,6 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   kit.push({ g: new THREE.CylinderGeometry(.02, .02, 1.14, 8), m: mat4(-17.4, .71, -32.45, 0, 0, Math.PI / 2), c: '#2e4d3a' });
   // Benches beside the lanes and a hedge behind the pavilion.
   for (const x of [-13.5, 13.5]) { for (let i = 0; i < 3; i++) kitDeck.push({ g: new THREE.BoxGeometry(2.6, .05, .1), m: mat4(x, .48, -13.15 + i * .12) }); for (let j = 0; j < 2; j++) kitDeck.push({ g: new THREE.BoxGeometry(2.6, .1, .05), m: mat4(x, .72 + j * .13, -13.32 - j * .035, -.25) }); for (const s of [-1, 1]) kitSteel.push({ g: new THREE.BoxGeometry(.06, .46, .5), m: mat4(x + s * 1.2, .23, -13.05) }, { g: new THREE.BoxGeometry(.06, .45, .05), m: mat4(x + s * 1.2, .7, -13.3, -.25) }); }
-  const hedge = new THREE.Mesh(new THREE.BoxGeometry(40, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: '#2f4a2a', roughness: 1, bumpMap: leatherBump(), bumpScale: .05 })); hedge.position.set(20, .8, -42.5); surrounds.add(hedge);
   // Kit in the lanes: concrete footings under every net post, a ball bucket and kit bags at
   // the far end, cones in the neighbouring lanes, a water bottle. The bowler's marker disc is
   // its own mesh, placed at the start of whichever run-up the conditions choose.
@@ -539,8 +452,10 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
       screenFrame.push({ g: new THREE.BoxGeometry(.065, .18, .065), m: mat4(x, .34, z) });
     }
   }
-  addMerged(screenFrame, steelMat); addMerged(screenHubs, steelMat);
-  addMerged(screenTyres, new THREE.MeshStandardMaterial({ color: '#292c28', roughness: .94 }));
+  const screenParts = [screen, addMerged(screenFrame, steelMat), addMerged(screenHubs, steelMat),
+    addMerged(screenTyres, new THREE.MeshStandardMaterial({ color: '#292c28', roughness: .94 }))];
+  // The bowling end is open, so the screen stands well behind the longest run-up.
+  for (const part of screenParts) { part.scale.setScalar(1.3); part.position.z = 26.5 * 1.3 - 39.5; }
   // Floodlights: tapered poles with 2 x 3 lamp arrays; lamps glow after dark.
   const lampMat = new THREE.MeshStandardMaterial({ color: '#cfd6d2', roughness: .4, emissive: '#fff1c8', emissiveIntensity: 0 });
   const lightPositions = [[-13, -30], [13, -30], [-16, 9], [16, 9]], poles = [];
@@ -548,9 +463,8 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
   for (const [x, z] of lightPositions) { poles.push({ g: new THREE.CylinderGeometry(.06, .13, 14, 10), m: mat4(x, 7, z) }, { g: new THREE.BoxGeometry(1.9, .12, .2), m: mat4(x, 13.4, z) }, { g: new THREE.BoxGeometry(1.9, .12, .2), m: mat4(x, 13.9, z) }); for (let i = 0; i < 6; i++) { dummy.position.set(x - .6 + (i % 3) * .6, 13.4 + Math.floor(i / 3) * .5, z + (z < 0 ? .2 : -.2)); dummy.rotation.set(z < 0 ? .5 : -.5, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); lamps.setMatrixAt(n++, dummy.matrix); } }
   surrounds.add(lamps); addMerged(poles, steelMat);
   const glowTex = radialTexture(128, [[0, 'rgba(255,240,200,1)'], [.25, 'rgba(255,225,170,0.5)'], [1, 'rgba(255,220,160,0)']]);
-  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture(256, [[0, 'rgba(255,236,196,1)'], [.08, 'rgba(255,214,150,0.9)'], [.3, 'rgba(255,170,90,0.35)'], [1, 'rgba(255,140,60,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0 })); sunGlow.renderOrder = -1; scene.add(sunGlow);
   const glows = lightPositions.map(([x, z]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); s.position.set(x, 13.7, z); s.scale.setScalar(4); surrounds.add(s); return s; });
-  // Perimeter fence; the photographed HDR tree line stays as the horizon.
+  // Perimeter fence.
   const fenceMat = new THREE.MeshStandardMaterial({ color: '#d9d5c6', roughness: .85 });
   const fencePosts = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, 1.2, .11), fenceMat, 40), rails = []; n = 0;
   for (let i = 0; i < 40; i++) { const a0 = -Math.PI * (.12 + i / 40 * .76), a1 = -Math.PI * (.12 + (i + 1) / 40 * .76); dummy.position.set(Math.cos(a0) * 46, .6, Math.sin(a0) * 46); dummy.rotation.set(0, -a0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); fencePosts.setMatrixAt(n++, dummy.matrix); const p0 = new THREE.Vector3(Math.cos(a0) * 46, 0, Math.sin(a0) * 46), p1 = new THREE.Vector3(Math.cos(a1) * 46, 0, Math.sin(a1) * 46); for (const y of [.55, 1.05]) { p0.y = p1.y = y; rails.push({ g: new THREE.BoxGeometry(.06, .1, p0.distanceTo(p1)), m: new THREE.Matrix4().compose(p0.clone().add(p1).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), p1.clone().sub(p0).normalize()), new THREE.Vector3(1, 1, 1)) }); } }
@@ -949,28 +863,20 @@ diffuseColor.rgb = lawn * texture2D(mottleMap, vMottle).r * 1.08;`);
     setHand(c.hand);
     windUniform.value = Math.min(.06, Math.abs(c.wind) * .0025);
     renderer.toneMappingExposure = over ? .8 : evening ? .93 : .88;
-    if (evening) { sun.color.set('#ffa25c'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a08ea0'); ambient.groundColor.set('#55483a'); ambient.intensity = .6; scene.environmentIntensity = .5; scene.backgroundIntensity = .6; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
-    else if (over) { sun.color.set('#e8ecec'); sun.intensity = .55; sun.position.set(-14, 30, -10); ambient.color.set('#cfd3d0'); ambient.groundColor.set('#59614c'); ambient.intensity = .95; scene.environmentIntensity = .95; scene.backgroundIntensity = .95; scene.fog.color.set('#c5cbc6'); scene.fog.near = 40; scene.fog.far = 300; }
-    else { sun.color.set('#fff4de'); sun.intensity = 4.2; sun.position.set(-22, 30, 12); ambient.color.set('#d7e6f5'); ambient.groundColor.set('#4f5d36'); ambient.intensity = .9; scene.environmentIntensity = .7; scene.backgroundIntensity = 1; scene.fog.color.set('#b9c7b4'); scene.fog.near = 60; scene.fog.far = 420; }
+    if (evening) { sun.color.set('#ffa25c'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a08ea0'); ambient.groundColor.set('#55483a'); ambient.intensity = .6; scene.environmentIntensity = .5; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
+    else if (over) { sun.color.set('#e8ecec'); sun.intensity = .55; sun.position.set(-14, 30, -10); ambient.color.set('#cfd3d0'); ambient.groundColor.set('#59614c'); ambient.intensity = .95; scene.environmentIntensity = .95; scene.fog.color.set('#c5cbc6'); scene.fog.near = 40; scene.fog.far = 300; }
+    else { sun.color.set('#fff4de'); sun.intensity = 4.2; sun.position.set(-22, 30, 12); ambient.color.set('#d7e6f5'); ambient.groundColor.set('#4f5d36'); ambient.intensity = .9; scene.environmentIntensity = .7; scene.fog.color.set('#b9c7b4'); scene.fog.near = 60; scene.fog.far = 420; }
     const cam = sun.shadow.camera; cam.left = evening ? -17 : -18; cam.right = evening ? 16 : 18; cam.top = evening ? 9 : 16; cam.bottom = evening ? -3 : -14; cam.near = 5; cam.far = evening ? 90 : 100; cam.updateProjectionMatrix();
-    scene.background = scene.environment = over ? overcastLight : evening ? eveningLight : daylight;
+    scene.environment = over ? overcastLight : evening ? eveningLight : daylight;
     const worldAz = Math.atan2(sun.position.z, sun.position.x) * 180 / Math.PI, theta = THREE.MathUtils.degToRad(worldAz - HDR_SUN_AZIMUTH[c.weather]);
-    scene.backgroundRotation.set(0, theta, 0); scene.environmentRotation.set(0, theta, 0); scene.backgroundBlurriness = 0;
+    scene.environmentRotation.set(0, theta, 0);
     lampMat.emissiveIntensity = evening ? 3 : 0; for (const g of glows) g.material.opacity = evening ? .9 : 0; for (const s of spots) s.intensity = evening ? 4.2 : 0;
-    sunGlow.position.copy(sun.position).normalize().multiplyScalar(300); sunGlow.scale.setScalar(evening ? 46 : 0); sunGlow.material.opacity = evening ? .8 : 0;
+    backdrop.setWeather(c.weather, sun.position, windUniform.value);
     const start = runupPosition(c, 0); markerDisc.position.set(start.x, .006, start.z - .2);
-    wearUniform.value = pitchTexture(c.pitch);
-    pitchMat.color.set(c.pitch === 'green' ? '#c4c79c' : c.pitch === 'soft' ? '#aaa386' : c.pitch === 'dry' ? '#e8d6ab' : '#d6cba6');
-    pitchMat.normalScale.setScalar(c.pitch === 'dry' ? .45 : c.pitch === 'soft' ? .2 : .3);
-    pitchMat.roughness = c.pitch === 'soft' ? (over ? .5 : .45) : .95; pitchMat.clearcoat = c.pitch === 'soft' ? .25 : 0;
+    ground.setSurface(c.pitch, c.field === 'set' ? 0 : 1);
     setField(c.field === 'set');
     const wear = clamp(c.age / 80, 0, 1); ballMat.roughness = .45 + wear * .36; ballMat.clearcoat = .45 * Math.max(0, 1 - c.age / 70); ballMat.color.setRGB(1 - .4 * wear, 1 - .52 * wear, 1 - .55 * wear);
   }
   setEnvironment({ weather: 'clear', pitch: 'hard', age: 8, wind: 0, hand: 'right', arm: 'right', bowler: 'fast', wicket: 'over' });
-  // The other surfaces' wear textures take a moment to paint; do it while the browser is idle rather than on a click or at run-up.
-  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200)), warm = ['hard', 'green', 'dry', 'soft'];
-  const warmNext = () => { const kind = warm.shift(); if (!kind) return; pitchTexture(kind); idle(warmNext); };
-  idle(warmNext);
-  setQuality(quality);
   return { renderer, scene, camera, setQuality, getPerformanceInfo, setEnvironment, setMenuFrame, updateBat, updateBall, updateGaze, updateFielders, animateBowler, getReleasePosition, runupPosition, runupDuration, footfalls, pointerWorld, project, render, resetWicket, hitWicket };
 }
