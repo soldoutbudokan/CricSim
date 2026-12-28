@@ -10,7 +10,7 @@ const SURFACES = {
   hard: { green: .55, wear: .8, crack: .10, damp: 0, tint: [.70, .675, .62] },
   green: { green: 1.7, wear: .5, crack: 0, damp: .12, tint: [.60, .645, .50] },
   dry: { green: .16, wear: 1.15, crack: 1, damp: 0, tint: [.80, .735, .64] },
-  soft: { green: .75, wear: 1.0, crack: 0, damp: 1, tint: [.56, .50, .42] },
+  soft: { green: .75, wear: 1.0, crack: 0, damp: 1, tint: [.56, .47, .36] },
 };
 
 export function createGround(maps, { top, anisotropy }) {
@@ -72,7 +72,7 @@ if (inside > .001) {
   vec3 shaved = lawnA * mix(vec3(1.), lawnB / LAWN, .5) * vec3(2.35, 1.95, 1.9) * mix(.85, 1.15, mid.g);
   clay = mix(clay, mix(shaved, clay, .30), cover * .86);
   float wet = uSurface.w * smoothstep(.30, .66, mid.r * .5 + macro.r * .5);
-  clay *= 1. - .42 * wet;
+  clay *= mix(vec3(1.), vec3(.62, .57, .50), wet);
   vec3 stripUp = normalize(vec3(ns.x * near * 1.3 - slope.x * 1.2 * near, 1., -ns.y * near * 1.3 - slope.y * 1.2 * near));
   // Whitewash: hand-marked lines that break up over the grain and scuff away where feet land.
   vec2 px = max(fwidth(q), vec2(.0015)); float mark = 0.; vec2 wob = q + (mid.rb - .5) * .012;
@@ -83,7 +83,7 @@ if (inside > .001) {
   clay = mix(clay, vec3(.80, .79, .74) * mix(.86, 1.05, grain - .3), mark * mix(hold, .8, smoothstep(6., 16., away)) * .92);
   ground = mix(lawn, clay, inside);
   gNormal = normalize(mix(gNormal, stripUp, inside * (1. - cover * .5)));
-  gRough = mix(.93, mix(mix(.90, .84, cover), .40, wet), inside);
+  gRough = mix(.93, mix(mix(.90, .84, cover), .64, wet), inside);
 }
 diffuseColor.rgb = ground;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')

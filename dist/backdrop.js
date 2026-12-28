@@ -15,7 +15,7 @@ const SPECIES = {
 // Sun, sky and haze as the trees see them, in the same units as the sky panorama.
 const LIGHT = {
   clear: { sun: [3.5, 3.2, 2.65], sky: [.70, .82, .96], haze: [.50, .60, .67], reach: .0017, disc: 0, sky0: 1 },
-  overcast: { sun: [.34, .34, .33], sky: [1.0, 1.05, 1.1], haze: [.50, .52, .545], reach: .0042, disc: 0, sky0: 1 },
+  overcast: { sun: [.55, .55, .53], sky: [1.55, 1.6, 1.62], haze: [.50, .52, .545], reach: .0042, disc: 0, sky0: 1 },
   evening: { sun: [3.3, 1.75, .80], sky: [.42, .43, .56], haze: [.80, .60, .42], reach: .0036, disc: 1, sky0: .9 },
 };
 

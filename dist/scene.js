@@ -407,7 +407,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   deck.push({ g: new THREE.BoxGeometry(19.4, .28, 2.4), m: mat4(24, .3, -32.4) }, { g: new THREE.BoxGeometry(3, .16, .8), m: mat4(24, .1, -30.9) });
   for (let i = 0; i < 6; i++) { const x = 15.2 + i * 3.52; trim.push({ g: new THREE.CylinderGeometry(.06, .06, 2.84, 12), m: mat4(x, 1.86, -31.35) }); }
   slate.push({ g: new THREE.BoxGeometry(19.6, .1, 2.9), m: mat4(24, 3.55, -32.2, .2), uv: [19.6 / 2.4, 2.9 / 1.6] });
-  trim.push({ g: new THREE.BoxGeometry(19.4, .06, .06), m: mat4(24, 1.35, -31.3) }); for (let i = 0; i < 40; i++) trim.push({ g: new THREE.BoxGeometry(.04, .95, .04), m: mat4(14.6 + i * .485, .9, -31.3) });
+  trim.push({ g: new THREE.BoxGeometry(19.4, .09, .09), m: mat4(24, 1.35, -31.3) }); for (let i = 0; i < 40; i++) trim.push({ g: new THREE.BoxGeometry(.04, .95, .04), m: mat4(14.6 + i * .485, .9, -31.3) });
   for (let i = 0; i < 6; i++) {
     const x = 16.4 + i * 2.9; glass.push({ g: new THREE.PlaneGeometry(1.7, 1.5), m: mat4(x, 2.0, -33.47) });
     trim.push({ g: new THREE.BoxGeometry(1.9, .08, .08), m: mat4(x, 2.8, -33.45) }, { g: new THREE.BoxGeometry(1.9, .08, .08), m: mat4(x, 1.2, -33.45) }, { g: new THREE.BoxGeometry(.08, 1.6, .08), m: mat4(x - .9, 2, -33.45) }, { g: new THREE.BoxGeometry(.08, 1.6, .08), m: mat4(x + .9, 2, -33.45) }, { g: new THREE.BoxGeometry(.05, 1.5, .06), m: mat4(x, 2, -33.46) });
@@ -870,7 +870,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
     setHand(c.hand);
     windUniform.value = Math.min(.06, Math.abs(c.wind) * .0025);
     renderer.toneMappingExposure = over ? .8 : evening ? .93 : .88;
-    if (evening) { sun.color.set('#ffa25c'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a08ea0'); ambient.groundColor.set('#55483a'); ambient.intensity = .6; scene.environmentIntensity = .5; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
+    if (evening) { sun.color.set('#ffb878'); sun.intensity = 3.8; sun.position.set(-17, 7.5, -30); ambient.color.set('#a08ea0'); ambient.groundColor.set('#55483a'); ambient.intensity = .6; scene.environmentIntensity = .5; scene.fog.color.set('#b98f6a'); scene.fog.near = 60; scene.fog.far = 380; }
     else if (over) { sun.color.set('#e8ecec'); sun.intensity = .55; sun.position.set(-14, 30, -10); ambient.color.set('#cfd3d0'); ambient.groundColor.set('#59614c'); ambient.intensity = .95; scene.environmentIntensity = .95; scene.fog.color.set('#c5cbc6'); scene.fog.near = 40; scene.fog.far = 300; }
     else { sun.color.set('#fff4de'); sun.intensity = 4.2; sun.position.set(-22, 30, 12); ambient.color.set('#d7e6f5'); ambient.groundColor.set('#4f5d36'); ambient.intensity = .9; scene.environmentIntensity = .7; scene.fog.color.set('#b9c7b4'); scene.fog.near = 60; scene.fog.far = 420; }
     const cam = sun.shadow.camera; cam.left = evening ? -17 : -18; cam.right = evening ? 16 : 18; cam.top = evening ? 9 : 16; cam.bottom = evening ? -3 : -14; cam.near = 5; cam.far = evening ? 90 : 100; cam.updateProjectionMatrix();
