@@ -1,8 +1,8 @@
 // The session sheet: a log of the balls faced and what it says about the batting.
 // Everything here is plain data worked out from finished deliveries; the game
 // draws it. Metres and milliseconds; +x is the off side for a right-hander.
-import { BOUNDARY } from './fielding.js?v=2dae195dcd12353d';
-import { clamp } from './physics.js?v=2dae195dcd12353d';
+import { BOUNDARY } from './fielding.js?v=fcda2741bc28035c';
+import { clamp } from './physics.js?v=fcda2741bc28035c';
 
 export const LOG_LIMIT = 120;
 // Within this of the ideal moment a stroke counts as on time, the same limit the result card uses.

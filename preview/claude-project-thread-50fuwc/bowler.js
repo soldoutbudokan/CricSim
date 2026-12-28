@@ -1,7 +1,7 @@
 // The bowler: a side-on action on the shared human figure. Every pose is a pure function of the
 // phase clock, so skipped frames and low frame caps sample exactly the same motion.
-import * as THREE from './vendor/three.module.js?v=2dae195dcd12353d';
-import { createFigure, cricketerMaterial } from './cricketer.js?v=2dae195dcd12353d';
+import * as THREE from './vendor/three.module.js?v=fcda2741bc28035c';
+import { createFigure, cricketerMaterial } from './cricketer.js?v=fcda2741bc28035c';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };

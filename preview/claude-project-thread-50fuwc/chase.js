@@ -1,7 +1,7 @@
 // Run chases: a target, a number of balls, wickets in hand and an attack that
 // changes every over. Pure and deterministic for a seed; the game asks for the
 // next ball's conditions and hands back the scored call.
-import { random } from './physics.js?v=2dae195dcd12353d';
+import { random } from './physics.js?v=fcda2741bc28035c';
 
 export const OVER = 6;
 // Each bowler in an attack has a plan: how often each length and line comes up.

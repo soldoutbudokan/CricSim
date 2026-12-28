@@ -1,7 +1,7 @@
 // Image finish for the Balanced and High settings: the scene is drawn once into a multisampled
 // half-float target, then contact shade from the depth buffer, a restrained bloom, tone mapping, a mild
 // grade and dither are applied in one last pass. Eco never comes here and draws straight to the page.
-import * as THREE from './vendor/three.module.js?v=2dae195dcd12353d';
+import * as THREE from './vendor/three.module.js?v=fcda2741bc28035c';
 
 const VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const pass = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
@@ -42,10 +42,10 @@ vec3 neutral(vec3 c){c*=uExposure;float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x
 void main(){vec3 c=texture2D(tMap,vUv).rgb;
 c*=mix(vec3(1.),pow(vec3(texture2D(tShade,vUv).r),vec3(.95,1.,1.04)),uShade);
 c+=texture2D(tBloom,vUv).rgb*uBloom;
-vec2 q=vUv-.5;c*=1.-dot(q,q)*.22;
+vec2 q=vUv-.5;c*=1.-dot(q,q)*.12;
 c=clamp(neutral(c),0.,1.);vec3 g=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,.96);g=mix(g,g*g*(3.-2.*g),.16);g+=(vec3(.012,.006,-.008))*smoothstep(.35,1.,l)-vec3(.004,.0,-.006)*smoothstep(.4,0.,l);
 float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(g+(n-.5)/255.,1.);}`,
-  { tMap: value(null), tShade: value(null), tBloom: value(null), uShade: value(1), uBloom: value(.10), uExposure: value(1) });
+  { tMap: value(null), tShade: value(null), tBloom: value(null), uShade: value(1), uBloom: value(.13), uExposure: value(1) });
   // Multisampling is resolved before tone mapping, so bright rails against dark glass still step. This
   // evens out what is left along edges and leaves flat detail alone.
   const edgeMaterial = pass(`uniform sampler2D tMap;uniform vec2 uPixel;varying vec2 vUv;

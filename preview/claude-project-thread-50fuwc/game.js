@@ -1,12 +1,12 @@
-import { DEFAULTS, BOWLERS, PITCHES, PACE_SPREADS, DT, clamp, batBasis, createDelivery, stepDelivery, contactResult } from './physics.js?v=2dae195dcd12353d';
-import { playOut, fieldersAt, scoreBall } from './fielding.js?v=2dae195dcd12353d';
-import { CHASES, OVER, createChase, chaseConditions, recordBall, equation, starsFor, verdict, wicketsLeft, readRecords, saveResult } from './chase.js?v=2dae195dcd12353d';
-import { ON_TIME, MAP, addEntry, entryFor, strokeOffset, summarise, advice, wheelPoint, wheelEnd, mapPoint, timingX } from './innings.js?v=2dae195dcd12353d';
-import { NetsAudio } from './audio.js?v=2dae195dcd12353d';
-import { createBatControl, resetBatControl, resetBatTrim, setBatIntent, setBatMode, setSwipeLength, setSwingTrigger, setBatTimeScale, restartFlow, SWIPE_LENGTHS, SWING_TRIGGERS, STANDARD_STROKE, FLOW, startStroke, moveBatTarget, releaseStroke, stepBat, shotName, strokeSnapshot, contactPreview, CONTACT_Z } from './bat-control.js?v=2dae195dcd12353d';
-import { describeShot, describeMiss, missDiagram, isControlled, isPlayingShot, missTitle } from './shot-feedback.js?v=2dae195dcd12353d';
-import { SHORTCUTS, SHORTCUT_GROUPS, keyLabel, createShortcutState, serializeShortcutState, isShortcutEnabled, setShortcutEnabled, matchShortcut, cycleValue } from './shortcuts.js?v=2dae195dcd12353d';
-import { normalizeGraphicsMode, qualityProfile, targetRenderFps, createFramePacer, createAdaptiveQuality } from './render-policy.js?v=2dae195dcd12353d';
+import { DEFAULTS, BOWLERS, PITCHES, PACE_SPREADS, DT, clamp, batBasis, createDelivery, stepDelivery, contactResult } from './physics.js?v=fcda2741bc28035c';
+import { playOut, fieldersAt, scoreBall } from './fielding.js?v=fcda2741bc28035c';
+import { CHASES, OVER, createChase, chaseConditions, recordBall, equation, starsFor, verdict, wicketsLeft, readRecords, saveResult } from './chase.js?v=fcda2741bc28035c';
+import { ON_TIME, MAP, addEntry, entryFor, strokeOffset, summarise, advice, wheelPoint, wheelEnd, mapPoint, timingX } from './innings.js?v=fcda2741bc28035c';
+import { NetsAudio } from './audio.js?v=fcda2741bc28035c';
+import { createBatControl, resetBatControl, resetBatTrim, setBatIntent, setBatMode, setSwipeLength, setSwingTrigger, setBatTimeScale, restartFlow, SWIPE_LENGTHS, SWING_TRIGGERS, STANDARD_STROKE, FLOW, startStroke, moveBatTarget, releaseStroke, stepBat, shotName, strokeSnapshot, contactPreview, CONTACT_Z } from './bat-control.js?v=fcda2741bc28035c';
+import { describeShot, describeMiss, missDiagram, isControlled, isPlayingShot, missTitle } from './shot-feedback.js?v=fcda2741bc28035c';
+import { SHORTCUTS, SHORTCUT_GROUPS, keyLabel, createShortcutState, serializeShortcutState, isShortcutEnabled, setShortcutEnabled, matchShortcut, cycleValue } from './shortcuts.js?v=fcda2741bc28035c';
+import { normalizeGraphicsMode, qualityProfile, targetRenderFps, createFramePacer, createAdaptiveQuality } from './render-policy.js?v=fcda2741bc28035c';
 const $=id=>document.getElementById(id);
 const config={...DEFAULTS};
 try {const saved=JSON.parse(localStorage.getItem('cricsim-preferences')||'null');if(saved){for(const key of Object.keys(DEFAULTS))if(typeof saved[key]===typeof DEFAULTS[key])config[key]=saved[key];}}
@@ -528,7 +528,7 @@ if(buildLabel){$('build-label').textContent=buildLabel;$('build-label').hidden=f
 $('start-button').disabled=true;$('start-slow-button').disabled=$('chase-button').disabled=true;$('next-button').disabled=true;
 try{
   $('asset-status').textContent='Preparing the nets…';
-  const {createScene}=await import('./scene.js?v=2dae195dcd12353d');view=await createScene(canvas,status=>{$('asset-status').textContent=status;},activeQuality);applyGraphicsQuality();applyEnvironment();ready=true;$('start-button').disabled=false;$('start-slow-button').disabled=$('chase-button').disabled=false;$('next-button').disabled=false;
+  const {createScene}=await import('./scene.js?v=fcda2741bc28035c');view=await createScene(canvas,status=>{$('asset-status').textContent=status;},activeQuality);applyGraphicsQuality();applyEnvironment();ready=true;$('start-button').disabled=false;$('start-slow-button').disabled=$('chase-button').disabled=false;$('next-button').disabled=false;
   $('asset-status').textContent='Ready to play';
   function updateMenuFrame(){
     if(phase!=='intro'){view.setMenuFrame(null);return;}

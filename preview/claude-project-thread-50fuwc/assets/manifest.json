@@ -92,8 +92,8 @@
       "name": "kit",
       "kind": "model",
       "file": "kit.bin",
-      "bytes": 251640,
-      "sha256": "84dc2a2fa6c21e0f82c97505ec8006f6cde145f5fa277cfa6c0df1bba4387be3",
+      "bytes": 254456,
+      "sha256": "7fdeb435aea722286748bfbaa7447c98f2d979006233d157b9896ae80ae7db84",
       "generator": "tools/build-kit.py",
       "source": "made for CricSim"
     },
@@ -182,8 +182,8 @@
       "name": "trees colour",
       "kind": "texture",
       "file": "trees_colour.webp",
-      "bytes": 80302,
-      "sha256": "aa0af995264066a5d9dc846476e20d6780a7e413bb84de4a8ff075d20f3840cf",
+      "bytes": 84178,
+      "sha256": "1b16fe4cfbb373f60ae0df58fb9a32bb4f706217ec976b87abf0865316517a92",
       "generator": "tools/trees.html, tools/pack-backdrop.py",
       "source": "made for CricSim"
     },
@@ -191,8 +191,8 @@
       "name": "trees light",
       "kind": "texture",
       "file": "trees_light.webp",
-      "bytes": 328428,
-      "sha256": "3504ee0b62d36dbcee4444c1f3e4be5995d6ef60213d43eddc1caa7061544f7a",
+      "bytes": 345330,
+      "sha256": "1ad8e027d116b96e01d6410e5d095223ae36533dd2435db1512aae03657bd285",
       "generator": "tools/trees.html, tools/pack-backdrop.py",
       "source": "made for CricSim"
     },
@@ -200,8 +200,8 @@
       "name": "trees mask",
       "kind": "texture",
       "file": "trees_mask.webp",
-      "bytes": 500666,
-      "sha256": "58ca253a91d92d8a353b6911c27b2a24ca4e3b631f8bf2047370b66c9d9dcc79",
+      "bytes": 533218,
+      "sha256": "1458e6bdd85b5906cdef27d6a00a8574d9a24662d5f2095071adfae48f2af7b0",
       "generator": "tools/trees.html, tools/pack-backdrop.py",
       "source": "made for CricSim"
     }

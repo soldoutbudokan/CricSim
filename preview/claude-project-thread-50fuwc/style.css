@@ -404,7 +404,7 @@ body:has(#viewport[data-phase=intro]) dialog::backdrop{background:#263a3180}
 @media(min-width:1101px) and (min-height:521px){
   .shot-feedback{top:auto;bottom:var(--pad-b);left:var(--pad-l);transform:none;max-width:min(580px,calc(100% - 2*var(--pad) - 520px))}
   .shot-feedback:not(.hidden){animation:strap-up var(--d-base) var(--ease-out)}
-  .viewport:has(.shot-feedback:not(.hidden)) .delivery-info{opacity:0;visibility:hidden}
+  .viewport:has(.shot-feedback:not(.hidden)) .delivery-info{opacity:0;visibility:hidden;transition:none}
   .viewport:has(.shot-feedback:not(.hidden)) .notice{top:calc(var(--pad-t) + var(--hud-top,60px) + 14px);bottom:auto}
 }
 @media(max-width:1280px){

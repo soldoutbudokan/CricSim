@@ -3,7 +3,7 @@
 // handful of plain pivots. Animation code only ever turns pivots; `update` turns them into bones.
 // Half bones at the shoulders, elbows, hips and knees take half the turn of the joint, which keeps
 // sleeves and trouser knees round instead of pinching them flat.
-import * as THREE from './vendor/three.module.js?v=2dae195dcd12353d';
+import * as THREE from './vendor/three.module.js?v=fcda2741bc28035c';
 
 const DOWN = new THREE.Vector3(0, -1, 0), UNIT = new THREE.Vector3(1, 1, 1);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

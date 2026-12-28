@@ -4,7 +4,7 @@
 // physics steps the live ball does, so the ball the player watches is the ball
 // that is scored. Metres; +z runs from the bowler towards the batter, and for a
 // right-handed batter the off side is +x (the field mirrors for a left-hander).
-import { DT, stepDelivery } from './physics.js?v=2dae195dcd12353d';
+import { DT, stepDelivery } from './physics.js?v=fcda2741bc28035c';
 
 // The rope: a circle about the middle of the pitch. Straight it is about 40 m
 // from the bat, square about 30. The scene moves the pavilion, the shed, the
