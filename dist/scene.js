@@ -135,7 +135,7 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   // dried mud along the bottom and scuffed where balls have hit it. One tile covers four metres.
   function skirtTexture() {
     const W = 1024, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f4a3d'); g.addColorStop(.35, '#294237'); g.addColorStop(1, '#23382f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#466656'); g.addColorStop(.35, '#3c594b'); g.addColorStop(1, '#334c40'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 46; i++) { const w = 20 + rng() * 120, sx = rng() * W; const f = x.createLinearGradient(sx, 0, sx + w, 0), a = .03 + rng() * .06, tone = rng() < .5 ? '150,165,150' : '8,16,12'; f.addColorStop(0, `rgba(${tone},0)`); f.addColorStop(.5, `rgba(${tone},${a})`); f.addColorStop(1, `rgba(${tone},0)`); x.fillStyle = f; x.fillRect(sx, 0, w, H); }
     for (let i = 0; i < 1500; i++) { const y = H - Math.pow(rng(), 2.6) * H * .5, r = .5 + rng() * 1.8; x.fillStyle = `rgba(${128 + rng() * 30},${112 + rng() * 24},${82 + rng() * 20},${.05 + rng() * .20})`; x.fillRect(rng() * W, y, r * (1 + rng() * 3), r); }
     const mud = x.createLinearGradient(0, H * .72, 0, H); mud.addColorStop(0, 'rgba(120,104,74,0)'); mud.addColorStop(1, 'rgba(112,98,68,.38)'); x.fillStyle = mud; x.fillRect(0, H * .72, W, H * .28);
@@ -167,6 +167,12 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
     x.fillStyle = '#1d2b25'; x.beginPath(); x.roundRect(sx0, sy0, sw, sy1 - sy0, 10); x.fill();
     x.fillStyle = '#efe8d2'; x.fillRect(sx0 + 12, sy0 + 26, sw - 24, 60); x.fillStyle = '#c9f26b'; x.fillRect(sx0 + 12, sy0 + 92, sw - 24, 6);
     x.fillStyle = '#1d2b25'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText('CRIC', 128, sy0 + 56); x.fillText('SIM', 128, sy0 + 80);
+    // Back labels run down the spine; the maker's flash near the toe is worn through at the edges.
+    x.save(); x.translate(384, 330); x.rotate(Math.PI / 2);
+    x.fillStyle = '#17392c'; x.beginPath(); x.moveTo(-170, -56); x.lineTo(150, -56); x.lineTo(196, 0); x.lineTo(150, 56); x.lineTo(-170, 56); x.closePath(); x.fill();
+    x.fillStyle = '#c9f26b'; x.fillRect(-170, -56, 320, 7); x.fillRect(-170, 49, 320, 7); x.fillStyle = '#efe8d2'; x.font = 'italic 800 74px sans-serif'; x.textAlign = 'center'; x.fillText('CRICSIM', -8, 26); x.restore();
+    x.save(); x.translate(384, 800); x.rotate(Math.PI / 2); x.fillStyle = 'rgba(23,57,44,.88)'; x.beginPath(); x.moveTo(-74, -30); x.lineTo(74, -30); x.lineTo(94, 0); x.lineTo(74, 30); x.lineTo(-74, 30); x.closePath(); x.fill(); x.fillStyle = '#efe8d2'; x.font = '700 30px sans-serif'; x.fillText('GRADE 1', 0, 11); x.restore();
+    for (let i = 0; i < 150; i++) { x.fillStyle = `rgba(214,186,136,${.25 + rng() * .4})`; x.fillRect(262 + rng() * 244, 150 + rng() * 740, .5 + rng() * 1.5, 1 + rng() * 9); }
     x.fillStyle = '#efe8d2'; x.font = '600 12px sans-serif'; x.fillText('ENGLISH WILLOW', 128, sy1 - 22); x.fillText('GRADE 1', 128, sy1 - 8);
     return { map: texOf(c, { srgb: true, clampEdge: true, aniso: 16 }), bump: texOf(b, { clampEdge: true }) };
   }
@@ -244,11 +250,12 @@ export async function createScene(canvas, onProgress = () => {}, initialQuality 
   const windUniform = { value: 0 }, timeUniform = { value: 0 };
   netMat.onBeforeCompile = shader => {
     shader.uniforms.uWind = windUniform; shader.uniforms.uTime = timeUniform;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;\nattribute float aSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uWind * aSway * sin(uTime * 1.9 + position.x * 0.45 + position.y * 0.7);\nvCell = uv;').replace('#include <common>', '#include <common>\nvarying vec2 vCell;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;\nuniform float uTime;\nattribute float aSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uWind * aSway * sin(uTime * 1.9 + position.x * 0.45 + position.y * 0.7);\nvCell = uv; vHeight = (modelMatrix * vec4(transformed, 1.0)).y;').replace('#include <common>', '#include <common>\nvarying vec2 vCell; varying float vHeight;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vCell;
+varying vec2 vCell; varying float vHeight;
 float cord(float x, float w) { float px = max(fwidth(x), 1e-5), draw = max(w, min(px, .5)), d = abs(fract(x + .5) - .5); float c = clamp((draw * .5 - d) / px + .5, 0., 1.) * (w / draw); return mix(c, w, clamp(px * 2.2 - 1., 0., 1.)); }`)
-      .replace('#include <map_fragment>', `float cx = cord(vCell.x, .060), cy = cord(vCell.y, .060); vec2 cellPx = fwidth(vCell);
+      .replace('#include <map_fragment>', `if (vHeight < .985) discard; // the skirt hides the foot of the net
+float cx = cord(vCell.x, .060), cy = cord(vCell.y, .060); vec2 cellPx = fwidth(vCell);
 vec2 toKnot = abs(fract(vCell + .5) - .5); float knot = (1. - smoothstep(.055, .055 + max(cellPx.x, cellPx.y), length(toKnot))) * (1. - smoothstep(.12, .3, max(cellPx.x, cellPx.y)));
 diffuseColor.a = max(1. - (1. - cx) * (1. - cy), knot); if (diffuseColor.a < .004) discard;
 float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 62.8); diffuseColor.rgb *= mix(1., mix(.62, 1.5, twist), 1. - smoothstep(.02, .06, max(cellPx.x, cellPx.y)));`);
@@ -294,7 +301,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   };
   for (const x of [-9.6, -3.1, 3.1, 9.6]) drapedSkirt(28, mat4(x + Math.sign(x) * .012, .015, -10, 0, Math.PI / 2));
   const skirt = new THREE.Mesh(mergeGeometries(skirtParts), skirtMat); skirt.receiveShadow = true; scene.add(skirt);
-  const hems = new THREE.Mesh(mergeGeometries(hemParts), new THREE.MeshStandardMaterial({ color: '#1c2f26', roughness: .95 })); hems.receiveShadow = true; scene.add(hems);
+  const hems = new THREE.Mesh(mergeGeometries(hemParts), new THREE.MeshStandardMaterial({ color: '#2a4437', roughness: .95 })); hems.receiveShadow = true; scene.add(hems);
   // Galvanised tube has irregular zinc bloom and broad, restrained reflections.
   const zinc = makeCanvas(128, 128), zx = zinc.getContext('2d'); zx.fillStyle = '#a5aaa5'; zx.fillRect(0, 0, 128, 128);
   noiseOn(zx, 128, 128, 950, () => `rgba(232,236,230,${.05 + rng() * .14})`, 2);
@@ -365,8 +372,16 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   const creamMat = new THREE.MeshStandardMaterial({ color: '#efebdd', roughness: .85, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
   const slateMat = new THREE.MeshStandardMaterial({ color: '#3a5648', roughness: .8, map: slates.map, bumpMap: slates.bump, bumpScale: .02 });
   const deckMat = new THREE.MeshStandardMaterial({ color: '#8a7658', roughness: .9 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#1e2a2a', roughness: .06, metalness: 0, envMapIntensity: 1 });
-  const timberMat = new THREE.MeshStandardMaterial({ color: '#6a5541', roughness: .9, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
+  // Old window glass: a dim room, half-drawn curtains and the trees opposite reflected in uneven panes.
+  function windowTexture() {
+    const c = makeCanvas(256, 224), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 224); g.addColorStop(0, '#7d929c'); g.addColorStop(.40, '#5f7178'); g.addColorStop(.55, '#27332f'); g.addColorStop(1, '#1b2320'); x.fillStyle = g; x.fillRect(0, 0, 256, 224);
+    for (let i = 0; i < 42; i++) { const px = rng() * 256, r = 10 + rng() * 22; x.fillStyle = `rgba(${28 + rng() * 18},${40 + rng() * 18},${30 + rng() * 10},.55)`; x.beginPath(); x.ellipse(px, 112 + rng() * 16, r, r * .8, 0, 0, TAU); x.fill(); }
+    for (const [a, b] of [[0, 34], [222, 256]]) for (let px = a; px < b; px += 6) { const t = 120 + 46 * Math.sin(px * .9); x.fillStyle = `rgba(${t},${t - 6},${t - 22},.42)`; x.fillRect(px, 0, 6, 224); }
+    x.fillStyle = 'rgba(235,240,240,.10)'; x.beginPath(); x.moveTo(60, 0); x.lineTo(118, 0); x.lineTo(48, 224); x.lineTo(-10, 224); x.fill(); x.beginPath(); x.moveTo(190, 0); x.lineTo(210, 0); x.lineTo(140, 224); x.lineTo(120, 224); x.fill();
+    return texOf(c, { srgb: true, clampEdge: true });
+  }
+  const glassMat = new THREE.MeshStandardMaterial({ map: windowTexture(), roughness: .12, metalness: 0, envMapIntensity: 1.1 });
+  const timberMat = new THREE.MeshStandardMaterial({ color: '#5e5245', roughness: .9, map: boards.map, bumpMap: boards.bump, bumpScale: .012 });
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 });
   const trimMat = new THREE.MeshStandardMaterial({ color: '#f1ede1', roughness: .8 });
   const cream = [], trim = [], slate = [], deck = [], glass = [], timber = [], steel = [], props = [], kitDeck = [], kitSteel = [], kit = [];
@@ -390,13 +405,13 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // front door, benches on the deck, a chimney on the ridge and a clock on the gable.
   building(24, -37, 19, 3.6, 7);
   deck.push({ g: new THREE.BoxGeometry(19.4, .28, 2.4), m: mat4(24, .3, -32.4) }, { g: new THREE.BoxGeometry(3, .16, .8), m: mat4(24, .1, -30.9) });
-  for (let i = 0; i < 6; i++) { const x = 15.2 + i * 3.52; trim.push({ g: new THREE.CylinderGeometry(.07, .07, 3.1, 8), m: mat4(x, 1.95, -31.35) }); }
+  for (let i = 0; i < 6; i++) { const x = 15.2 + i * 3.52; trim.push({ g: new THREE.CylinderGeometry(.06, .06, 2.84, 12), m: mat4(x, 1.86, -31.35) }); }
   slate.push({ g: new THREE.BoxGeometry(19.6, .1, 2.9), m: mat4(24, 3.55, -32.2, .2), uv: [19.6 / 2.4, 2.9 / 1.6] });
   trim.push({ g: new THREE.BoxGeometry(19.4, .06, .06), m: mat4(24, 1.35, -31.3) }); for (let i = 0; i < 40; i++) trim.push({ g: new THREE.BoxGeometry(.04, .95, .04), m: mat4(14.6 + i * .485, .9, -31.3) });
   for (let i = 0; i < 6; i++) {
     const x = 16.4 + i * 2.9; glass.push({ g: new THREE.PlaneGeometry(1.7, 1.5), m: mat4(x, 2.0, -33.47) });
     trim.push({ g: new THREE.BoxGeometry(1.9, .08, .08), m: mat4(x, 2.8, -33.45) }, { g: new THREE.BoxGeometry(1.9, .08, .08), m: mat4(x, 1.2, -33.45) }, { g: new THREE.BoxGeometry(.08, 1.6, .08), m: mat4(x - .9, 2, -33.45) }, { g: new THREE.BoxGeometry(.08, 1.6, .08), m: mat4(x + .9, 2, -33.45) }, { g: new THREE.BoxGeometry(.05, 1.5, .06), m: mat4(x, 2, -33.46) });
-    trim.push({ g: new THREE.BoxGeometry(2.0, .07, .16), m: mat4(x, 1.14, -33.4) }, { g: new THREE.BoxGeometry(.04, .7, .05), m: mat4(x - .45, 2.37, -33.46) }, { g: new THREE.BoxGeometry(.04, .7, .05), m: mat4(x + .45, 2.37, -33.46) });
+    trim.push({ g: new THREE.BoxGeometry(2.0, .07, .16), m: mat4(x, 1.14, -33.4) }, { g: new THREE.BoxGeometry(1.7, .04, .05), m: mat4(x, 2.36, -33.46) });
   }
   deck.push({ g: new THREE.BoxGeometry(1.0, 2.2, .1), m: mat4(24, 1.1, -33.44) });
   trim.push({ g: new THREE.BoxGeometry(1.2, .1, .14), m: mat4(24, 2.25, -33.42) }, { g: new THREE.BoxGeometry(.1, 2.3, .14), m: mat4(23.45, 1.15, -33.42) }, { g: new THREE.BoxGeometry(.1, 2.3, .14), m: mat4(24.55, 1.15, -33.42) });
@@ -423,14 +438,27 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   // its own mesh, placed at the start of whichever run-up the conditions choose.
   for (const x of [-9.6, -3.1, 3.1, 9.6]) for (let z = -24; z <= 4; z += 7) kit.push({ g: new THREE.CylinderGeometry(.09, .11, .1, 10), m: mat4(x, .05, z), c: '#a4a39a' });
   kit.push({ g: lathe([[0, 0], [.14, 0], [.145, .02], [.16, .3], [.168, .32], [.152, .32], [.147, .3], [.133, .025], [0, .025]], 16), m: mat4(2.25, 0, -21.6), c: '#eceae2' });
-  const bag = (x, z, ry) => {
-    kit.push({ g: new THREE.CapsuleGeometry(.21, .62, 6, 14), m: mat4(x, .2, z, Math.PI / 2, ry, 0, 1, 1, .85), c: '#1f3a2c' });
-    kit.push({ g: new THREE.BoxGeometry(.34, .05, .22), m: mat4(x, .395, z, 0, ry, 0), c: '#d8cfa4' });
-    kit.push({ g: new THREE.TorusGeometry(.1, .012, 6, 14, Math.PI), m: mat4(x, .4, z, 0, ry + Math.PI / 2, 0), c: '#141f1a' });
+  // A wheelie kit bag: a soft-cornered duffel with piping, end panels, webbing straps, a zip and grab handles.
+  const bagShell = (() => {
+    const pos = [], index = [], rows = 22, cols = 28;
+    for (let i = 0; i <= rows; i++) { const t = i / rows * 2 - 1, end = Math.pow(1 - Math.pow(Math.abs(t), 9), .42), sag = .014 * Math.cos(t * 5.1) + .008 * Math.sin(t * 13);
+      for (let j = 0; j < cols; j++) { const a = j / cols * TAU, c = Math.cos(a), k = Math.sin(a), e = .52; pos.push(t * .46, .155 + (.145 + sag * (k > 0 ? 1 : 0)) * end * Math.sign(k) * Math.pow(Math.abs(k), e), .155 * (.35 + .65 * end) * Math.sign(c) * Math.pow(Math.abs(c), e) * (1 + .05 * Math.sin(t * 9))); } }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const p = i * cols + j, q = i * cols + (j + 1) % cols; index.push(p, q, p + cols, q, q + cols, p + cols); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
+    if (g.attributes.normal.getY(cols * 11 + 7) < 0) { for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]]; g.setIndex(index); g.computeVertexNormals(); }
+    return g;
+  })();
+  const strapLoop = w => { const points = []; for (let j = 0; j <= 28; j++) { const a = j / 28 * TAU, c = Math.cos(a), k = Math.sin(a); points.push(new THREE.Vector3(0, .155 + .151 * Math.sign(k) * Math.pow(Math.abs(k), .52), .161 * Math.sign(c) * Math.pow(Math.abs(c), .52))); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 40, .006, 5, true).scale(w / .012, 1, 1); };
+  const strapGeo = strapLoop(.036), handleGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.13, .29, .05], [-.11, .335, .07], [0, .36, .085], [.11, .335, .07], [.13, .29, .05]].map(p => new THREE.Vector3(...p))), 18, .009, 6);
+  const bag = (x, z, ry, colour = '#22352c') => {
+    const at = m => mat4(x, .028, z, 0, ry, 0).multiply(m), id = mat4();
+    kit.push({ g: bagShell, m: at(id), c: colour }, { g: strapGeo, m: at(mat4(-.2)), c: '#12181a' }, { g: strapGeo, m: at(mat4(.2)), c: '#12181a' }, { g: handleGeo, m: at(id), c: '#12181a' }, { g: handleGeo, m: at(mat4(0, 0, 0, 0, Math.PI, 0)), c: '#12181a' });
+    kit.push({ g: new THREE.BoxGeometry(.72, .004, .012), m: at(mat4(0, .3015, 0)), c: '#8b8f8c' }, { g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, .1615)), c: '#c9c4b0' }, { g: new THREE.BoxGeometry(.24, .10, .003), m: at(mat4(0, .17, -.1615)), c: '#c9c4b0' });
   };
-  bag(-2.3, -22.9, .35); bag(8.9, -22.6, -.2); bag(-8.5, -8.2, 1.3);
-  kit.push({ g: new THREE.CylinderGeometry(.038, .038, .24, 10), m: mat4(-1.85, .12, -22.4), c: '#2b6fb5' }, { g: new THREE.CylinderGeometry(.02, .02, .03, 8), m: mat4(-1.85, .255, -22.4), c: '#eef0ee' });
-  for (const [x, z] of [[-7.4, -6.2], [-5.4, -6.2], [5.6, -11.5], [7.2, -11.5]]) kit.push({ g: new THREE.ConeGeometry(.13, .32, 10), m: mat4(x, .17, z), c: '#f0702a' }, { g: new THREE.BoxGeometry(.3, .02, .3), m: mat4(x, .01, z), c: '#f0702a' });
+  bag(-2.35, -22.7, .35); bag(8.7, -22.6, -.2, '#2a2f3d'); bag(-8.7, -8.2, 1.4);
+  kit.push({ g: lathe([[0, 0], [.034, 0], [.037, .01], [.037, .10], [.032, .12], [.037, .14], [.037, .19], [.028, .205], [0, .205]], 20), m: mat4(-1.75, .03, -22.4), c: '#35648f' }, { g: lathe([[0, .2], [.026, .2], [.026, .225], [.010, .235], [.009, .25], [0, .25]], 16), m: mat4(-1.75, .03, -22.4), c: '#dfe2de' });
+  const coneGeo = lathe([[.128, 0], [.120, .014], [.0905, .10]], 28), coneBand = lathe([[.0905, .10], [.0655, .175]], 28), coneTop = lathe([[.0655, .175], [.028, .29], [.022, .298], [.014, .298]], 28);
+  for (const [x, z] of [[-7.4, -6.2], [-5.4, -6.2], [5.6, -11.5], [7.2, -11.5]]) kit.push({ g: coneGeo, m: mat4(x, .045, z), c: '#c9501f' }, { g: coneBand, m: mat4(x, .045, z), c: '#dcdad2' }, { g: coneTop, m: mat4(x, .045, z), c: '#c9501f' }, { g: new THREE.BoxGeometry(.29, .022, .29), m: mat4(x, .04, z, 0, x), c: '#b3451b' });
   const markerDisc = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .012, 16), new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: .62 })); markerDisc.position.set(.44, .006, -23.75); markerDisc.receiveShadow = true; scene.add(markerDisc);
   const addMerged = (parts, material, shadow = true, parent = surrounds) => { if (!parts.length) return null; const m = new THREE.Mesh(mergeGeometries(parts), material); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
   addMerged(cream, creamMat); addMerged(trim, trimMat); addMerged(timber, timberMat); addMerged(slate, slateMat); addMerged(deck, deckMat); addMerged(glass, glassMat, false); addMerged(steel, steelMat); addMerged(props, propMat);
@@ -822,7 +850,7 @@ float twist = .5 + .5 * sin((vCell.x * step(cx, cy) + vCell.y * step(cy, cx)) * 
   for (const group of fielders.meshes) { scene.add(group); fielderParts.push(group); }
   const fielderShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTexture(64, [[0, 'rgba(8,16,8,.55)'], [.45, 'rgba(8,16,8,.28)'], [1, 'rgba(8,16,8,0)']]), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), FIELDERS);
   fielderShadows.name = 'Fielder shadows'; fielderShadows.frustumCulled = false; scene.add(fielderShadows); fielderParts.push(fielderShadows);
-  const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat, ...laneKit];
+  const fieldHidden = [...netMeshes, skirt, hems, posts, bars, fittings, netTies, tufts, spareBat, bucketBalls, ...laneKit];
   function setField(on) { rope.visible = on; for (const m of fielderParts) m.visible = on; for (const m of fieldHidden) m.visible = !on;
     otherStumps.count = on ? 3 : 9; otherBails.count = on ? 2 : 6; // no stumps on the strips either side of a match pitch
     const k = on ? SURROUNDS.scale : 1; surrounds.scale.setScalar(k); surrounds.position.set(SURROUNDS.x * (1 - k), 0, SURROUNDS.z * (1 - k)); }

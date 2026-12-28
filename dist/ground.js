@@ -42,7 +42,7 @@ vec3 lawn = lawnA * mix(vec3(1.), lawnB / LAWN, .42);
 // Mowing stripes outside the lanes; patchy, slightly dry growth everywhere; worn walkways beside the strips.
 float open = smoothstep(10.2, 11.2, abs(P.x) + step(P.y, -24.) * 20. + step(4., P.y) * 20.);
 float stripe = smoothstep(-.12, .12, sin(P.x * 1.309 + .5)) * 2. - 1.;
-lawn *= 1.0 + stripe * .085 * open;
+lawn *= 1.0 + stripe * .12 * open;
 lawn *= mix(.70, 1.26, macro.r) * mix(.82, 1.18, mid.g);
 lawn = mix(lawn, lawn * vec3(1.55, 1.24, .92), smoothstep(.52, .80, macro.g * .6 + mid.r * .4) * .65);
 lawn *= mix(1.22, 1.45, smoothstep(3., 40., away));
